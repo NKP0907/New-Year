@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { EXPERIENCE_COPY } from '../config/storyConfig';
-import { computeBalloonSwayX } from '../utils/fireworksMath';
+import {
+  computeBalloonSwayX,
+  detectPerformanceTier,
+  type PerformanceTier,
+} from '../utils/fireworksMath';
 
-export type BalloonTone = 'gold' | 'champagne' | 'obsidian' | 'rosegold';
+export type BalloonTone = 'gold' | 'cream' | 'softred' | 'rose';
 
 interface BalloonItem {
   id: number;
@@ -30,8 +33,16 @@ interface BalloonsLayerProps {
   active: boolean;
   releaseClusterTrigger: number;
   reducedMotion: boolean;
-  onBalloonPop: () => void;
 }
+
+const POP_CONFETTI = ['#FFD700', '#FFAB4A', '#F497A9', '#FFF3DA', '#D95D6E'] as const;
+const POP_MESSAGES = [
+  'Make a wish ✨',
+  'Keep smiling',
+  'Sweetest smile',
+  'You are special',
+  'Happy 2027 ✨',
+] as const;
 
 const TONE_STYLES: Record<
   BalloonTone,
@@ -46,71 +57,100 @@ const TONE_STYLES: Record<
 > = {
   gold: {
     highlight: '#FFF6D0',
-    mid: '#E5B942',
-    shadow: '#7C5808',
-    stroke: 'rgba(255, 232, 150, 0.45)',
-    stringColor: 'rgba(255, 215, 0, 0.42)',
+    mid: '#E8B842',
+    shadow: '#7C510A',
+    stroke: 'rgba(255, 232, 150, 0.5)',
+    stringColor: 'rgba(255, 210, 90, 0.48)',
     particle: '#FFD700',
   },
-  champagne: {
+  cream: {
     highlight: '#FFFFFF',
-    mid: '#E8D4B2',
-    shadow: '#8A7355',
-    stroke: 'rgba(255, 245, 224, 0.4)',
-    stringColor: 'rgba(243, 217, 139, 0.36)',
-    particle: '#F7E7CE',
+    mid: '#F2DCC0',
+    shadow: '#9C7A58',
+    stroke: 'rgba(255, 244, 224, 0.45)',
+    stringColor: 'rgba(243, 217, 155, 0.42)',
+    particle: '#FFF3DA',
   },
-  obsidian: {
-    highlight: '#636B82',
-    mid: '#1E222E',
-    shadow: '#07080C',
-    stroke: 'rgba(255, 215, 0, 0.28)',
-    stringColor: 'rgba(255, 215, 0, 0.32)',
-    particle: '#D4A63A',
+  softred: {
+    highlight: '#FFD2D8',
+    mid: '#D45768',
+    shadow: '#641B28',
+    stroke: 'rgba(255, 198, 208, 0.42)',
+    stringColor: 'rgba(244, 151, 169, 0.42)',
+    particle: '#E05A6D',
   },
-  rosegold: {
-    highlight: '#FFEBF0',
-    mid: '#D99AA8',
-    shadow: '#6E3F4B',
-    stroke: 'rgba(255, 214, 224, 0.38)',
-    stringColor: 'rgba(232, 164, 179, 0.4)',
-    particle: '#E8A4B3',
+  rose: {
+    highlight: '#FFECF0',
+    mid: '#E892A5',
+    shadow: '#7D3948',
+    stroke: 'rgba(255, 218, 226, 0.44)',
+    stringColor: 'rgba(244, 151, 169, 0.46)',
+    particle: '#F497A9',
   },
 };
 
-const TONES: BalloonTone[] = ['gold', 'champagne', 'obsidian', 'rosegold'];
+const TONES: BalloonTone[] = ['gold', 'cream', 'softred', 'rose'];
+
+function getBalloonTier(): { tier: PerformanceTier; isMobile: boolean } {
+  if (typeof window === 'undefined') return { tier: 'low', isMobile: true };
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  return {
+    tier: detectPerformanceTier(window.innerWidth, nav.hardwareConcurrency, nav.deviceMemory),
+    isMobile: window.innerWidth < 520,
+  };
+}
+
+function getBalloonLimits(tier: PerformanceTier, isMobile: boolean) {
+  if (tier === 'low') {
+    return { baseCount: isMobile ? 4 : 6, clusterSize: 2, clusterCap: isMobile ? 5 : 8, minFrameMs: 45 };
+  }
+  if (tier === 'medium') {
+    return { baseCount: isMobile ? 5 : 7, clusterSize: 2, clusterCap: isMobile ? 7 : 11, minFrameMs: 34 };
+  }
+  return { baseCount: 9, clusterSize: 3, clusterCap: 14, minFrameMs: 26 };
+}
 
 export function BalloonsLayer({
   active,
   releaseClusterTrigger,
   reducedMotion,
-  onBalloonPop,
 }: BalloonsLayerProps) {
   const nextIdRef = useRef<number>(1);
   const nextPopIdRef = useRef<number>(1);
   const msgIdxRef = useRef<number>(0);
+  const popTimersRef = useRef<Set<number>>(new Set());
   const [balloons, setBalloons] = useState<BalloonItem[]>([]);
   const [pops, setPops] = useState<PopFeedback[]>([]);
   const [timeSec, setTimeSec] = useState<number>(0);
+
+  useEffect(() => {
+    const timers = popTimersRef.current;
+    return () => {
+      timers.forEach((id) => window.clearTimeout(id));
+      timers.clear();
+    };
+  }, []);
 
   const createBalloon = useCallback(
     (options?: { baseX?: number; startY?: number; isCluster?: boolean; scale?: number }): BalloonItem => {
       const id = nextIdRef.current++;
       const depth = Math.random();
-      const scale = options?.scale ?? 0.56 + depth * 0.62;
+      const isMobile = typeof window !== 'undefined' && window.innerWidth < 520;
+      const scale = options?.scale ?? (isMobile ? 0.5 + depth * 0.34 : 0.56 + depth * 0.58);
       const tone = TONES[Math.floor(Math.random() * TONES.length)];
       const h = typeof window !== 'undefined' ? window.innerHeight : 900;
+      const mobileEdgeX = Math.random() > 0.5 ? 5 + Math.random() * 9 : 86 + Math.random() * 9;
 
       return {
         id,
         tone,
-        baseX: options?.baseX ?? 5 + Math.random() * 90,
+        baseX: options?.baseX ?? (isMobile ? mobileEdgeX : 5 + Math.random() * 90),
         y: options?.startY ?? h + 60 + Math.random() * 190,
         speed: (32 + depth * 36) * (options?.isCluster ? 1.15 : 1),
         scale,
-        opacity: 0.66 + depth * 0.32,
+        opacity: isMobile ? 0.5 + depth * 0.24 : 0.62 + depth * 0.28,
         phase: Math.random() * Math.PI * 2,
-        swayAmp: 10 + Math.random() * 18,
+        swayAmp: isMobile ? 6 + Math.random() * 8 : 10 + Math.random() * 18,
         swayFreq: 0.52 + Math.random() * 0.4,
         isCluster: Boolean(options?.isCluster),
       };
@@ -121,19 +161,18 @@ export function BalloonsLayer({
   const spawnCornerCluster = useCallback(
     (side: 'left' | 'right') => {
       const h = typeof window !== 'undefined' ? window.innerHeight : 900;
-      const base = side === 'left' ? 10 : 88;
-      const cluster = Array.from({ length: 3 }, (_, idx) =>
+      const { tier, isMobile } = getBalloonTier();
+      const { clusterSize, clusterCap } = getBalloonLimits(tier, isMobile);
+      const base = side === 'left' ? (isMobile ? 7 : 10) : isMobile ? 93 : 88;
+      const cluster = Array.from({ length: clusterSize }, (_, idx) =>
         createBalloon({
-          baseX: base + (idx - 1) * (side === 'left' ? 5.5 : -5.5),
-          startY: h + 60 + idx * 54,
+          baseX: base + (idx - 1) * (side === 'left' ? 4 : -4),
+          startY: h + 60 + idx * 60,
           isCluster: true,
-          scale: 0.78 + idx * 0.14,
+          scale: (isMobile ? 0.58 : 0.78) + idx * 0.1,
         })
       );
-      setBalloons((prev) => {
-        const cap = typeof window !== 'undefined' && window.innerWidth < 520 ? 11 : 18;
-        return [...prev.slice(-(cap - cluster.length)), ...cluster];
-      });
+      setBalloons((prev) => [...prev.slice(-Math.max(0, clusterCap - cluster.length)), ...cluster]);
     },
     [createBalloon]
   );
@@ -142,11 +181,12 @@ export function BalloonsLayer({
     if (!active || releaseClusterTrigger <= 0) return;
     if (reducedMotion) {
       const h = typeof window !== 'undefined' ? window.innerHeight : 900;
+      const isMobile = typeof window !== 'undefined' && window.innerWidth < 520;
       setBalloons([
-        createBalloon({ baseX: 11, startY: h * 0.28, scale: 0.96 }),
-        createBalloon({ baseX: 87, startY: h * 0.24, scale: 1.0 }),
-        createBalloon({ baseX: 18, startY: h * 0.64, scale: 0.72 }),
-        createBalloon({ baseX: 82, startY: h * 0.62, scale: 0.76 }),
+        createBalloon({ baseX: isMobile ? 6 : 11, startY: h * 0.24, scale: isMobile ? 0.6 : 0.94 }),
+        createBalloon({ baseX: isMobile ? 94 : 87, startY: h * 0.22, scale: isMobile ? 0.62 : 0.98 }),
+        createBalloon({ baseX: isMobile ? 8 : 18, startY: h * 0.74, scale: isMobile ? 0.54 : 0.72 }),
+        createBalloon({ baseX: isMobile ? 92 : 82, startY: h * 0.72, scale: isMobile ? 0.56 : 0.76 }),
       ]);
       return;
     }
@@ -160,22 +200,26 @@ export function BalloonsLayer({
       return;
     }
     const h = typeof window !== 'undefined' ? window.innerHeight : 900;
+    const { tier, isMobile } = getBalloonTier();
     if (reducedMotion) {
       setBalloons([
-        createBalloon({ baseX: 10, startY: h * 0.28, scale: 0.94 }),
-        createBalloon({ baseX: 88, startY: h * 0.26, scale: 0.92 }),
-        createBalloon({ baseX: 18, startY: h * 0.68, scale: 0.7 }),
-        createBalloon({ baseX: 82, startY: h * 0.64, scale: 0.74 }),
+        createBalloon({ baseX: isMobile ? 6 : 10, startY: h * 0.24, scale: isMobile ? 0.6 : 0.92 }),
+        createBalloon({ baseX: isMobile ? 94 : 88, startY: h * 0.22, scale: isMobile ? 0.58 : 0.9 }),
+        createBalloon({ baseX: isMobile ? 8 : 18, startY: h * 0.74, scale: isMobile ? 0.52 : 0.7 }),
+        createBalloon({ baseX: isMobile ? 92 : 82, startY: h * 0.72, scale: isMobile ? 0.54 : 0.74 }),
       ]);
       return;
     }
 
-    const isMobile = typeof window !== 'undefined' && window.innerWidth < 520;
-    const count = isMobile ? 6 : 10;
+    const { baseCount } = getBalloonLimits(tier, isMobile);
     setBalloons(
-      Array.from({ length: count }, (_, i) =>
+      Array.from({ length: baseCount }, (_, i) =>
         createBalloon({
-          baseX: 6 + ((i * 9.3) % 88),
+          baseX: isMobile
+            ? i % 2 === 0
+              ? 6 + (i % 3) * 3
+              : 94 - (i % 3) * 3
+            : 6 + ((i * 9.3) % 88),
           startY: h * (0.28 + (i % 5) * 0.22),
         })
       )
@@ -189,14 +233,10 @@ export function BalloonsLayer({
     let last = performance.now();
     let clusterTimer = 0;
     let elapsed = 0;
-    const minFrameMs = 34;
+    const { tier, isMobile } = getBalloonTier();
+    const { minFrameMs } = getBalloonLimits(tier, isMobile);
 
     const tick = (now: number) => {
-      if (document.hidden) {
-        last = now;
-        rafId = window.requestAnimationFrame(tick);
-        return;
-      }
       if (now - last < minFrameMs) {
         rafId = window.requestAnimationFrame(tick);
         return;
@@ -206,9 +246,11 @@ export function BalloonsLayer({
       elapsed += dt;
       clusterTimer += dt;
 
+      const currentTier = getBalloonTier();
+      const cap = getBalloonLimits(currentTier.tier, currentTier.isMobile).baseCount;
+
       setTimeSec(elapsed);
       setBalloons((prev) => {
-        const cap = window.innerWidth < 520 ? 6 : 9;
         const next: BalloonItem[] = [];
         for (const b of prev) {
           const newY = b.y - b.speed * dt;
@@ -232,8 +274,29 @@ export function BalloonsLayer({
       rafId = window.requestAnimationFrame(tick);
     };
 
-    rafId = window.requestAnimationFrame(tick);
-    return () => window.cancelAnimationFrame(rafId);
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        return;
+      }
+      if (!rafId) {
+        last = performance.now();
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    if (!document.hidden) {
+      rafId = window.requestAnimationFrame(tick);
+    }
+
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
   }, [active, createBalloon, reducedMotion, spawnCornerCluster]);
 
   const handlePop = (balloon: BalloonItem, event: React.MouseEvent<HTMLButtonElement>) => {
@@ -241,8 +304,7 @@ export function BalloonsLayer({
     const rect = event.currentTarget.getBoundingClientRect();
     const popId = nextPopIdRef.current++;
     const color = TONE_STYLES[balloon.tone].particle;
-    const msgs = EXPERIENCE_COPY.balloons.popToastMessages;
-    const message = msgs[msgIdxRef.current % msgs.length];
+    const message = POP_MESSAGES[msgIdxRef.current % POP_MESSAGES.length];
     msgIdxRef.current += 1;
 
     setPops((prev) => [
@@ -256,11 +318,12 @@ export function BalloonsLayer({
       },
     ]);
     setBalloons((prev) => prev.filter((item) => item.id !== balloon.id));
-    onBalloonPop();
 
-    window.setTimeout(() => {
+    const timerId = window.setTimeout(() => {
+      popTimersRef.current.delete(timerId);
       setPops((prev) => prev.filter((p) => p.id !== popId));
     }, 1150);
+    popTimersRef.current.add(timerId);
   };
 
   if (!active) return null;
@@ -299,7 +362,7 @@ export function BalloonsLayer({
           >
             <svg
               viewBox="0 0 64 142"
-              className="h-full w-full drop-shadow-[0_14px_26px_rgba(0,0,0,0.48)] transition-transform duration-150 active:scale-90"
+              className="h-full w-full drop-shadow-[0_14px_26px_rgba(20,4,8,0.55)] transition-transform duration-150 hover:scale-105 active:scale-y-75 active:scale-x-125"
               aria-hidden="true"
             >
               <defs>
@@ -343,24 +406,33 @@ export function BalloonsLayer({
           style={{ left: pop.x, top: pop.y }}
           className="pointer-events-none fixed z-30 -translate-x-1/2 -translate-y-1/2"
         >
-          {Array.from({ length: 10 }, (_, idx) => {
-            const angle = (Math.PI * 2 * idx) / 10;
-            const dist = 30 + (idx % 2) * 16;
+          {/* Squash shockwave ring */}
+          <span
+            style={{ borderColor: pop.color }}
+            className="animate-balloon-ring absolute h-12 w-12 rounded-full border-2"
+          />
+          {Array.from({ length: 14 }, (_, idx) => {
+            const angle = (Math.PI * 2 * idx) / 14;
+            const dist = 34 + (idx % 3) * 15;
+            const isRect = idx % 2 === 0;
+            const c = idx === 0 ? pop.color : POP_CONFETTI[idx % POP_CONFETTI.length];
             return (
               <span
                 key={idx}
                 style={
                   {
-                    backgroundColor: pop.color,
+                    backgroundColor: c,
                     '--pop-x': `${(Math.cos(angle) * dist).toFixed(1)}px`,
                     '--pop-y': `${(Math.sin(angle) * dist).toFixed(1)}px`,
                   } as React.CSSProperties
                 }
-                className="animate-balloon-pop absolute h-2 w-2 rounded-full"
+                className={`animate-balloon-pop absolute ${
+                  isRect ? 'h-2.5 w-1.5 rounded-[1px]' : 'h-2 w-2 rounded-full'
+                }`}
               />
             );
           })}
-          <span className="animate-pop-message font-display absolute left-1/2 top-0 -translate-x-1/2 whitespace-nowrap text-base font-medium text-[#FFF6D6] drop-shadow-[0_0_12px_rgba(255,215,0,0.65)]">
+          <span className="animate-pop-message font-display absolute left-1/2 top-0 -translate-x-1/2 whitespace-nowrap text-lg font-semibold text-[#FFF4DA] drop-shadow-[0_0_14px_rgba(255,184,72,0.72)]">
             {pop.message}
           </span>
         </div>

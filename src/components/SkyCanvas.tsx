@@ -9,7 +9,7 @@ import {
   type PerformanceTier,
 } from '../utils/fireworksMath';
 
-export type SkyMode = 'opening' | 'balloons' | 'fireworks' | 'wish-star' | 'finale';
+export type SkyMode = 'opening' | 'our-story' | 'petals' | 'wish-star' | 'proposal' | 'finale';
 
 export interface FireworkLaunchRequest {
   id: number;
@@ -23,11 +23,9 @@ interface SkyCanvasProps {
   burstTrigger: number;
   grandSalvoTrigger: number;
   starBurstTrigger: number;
+  proposalCelebrationTrigger: number;
   launchRequest: FireworkLaunchRequest | null;
   reducedMotion: boolean;
-  onFireworkLaunch?: () => void;
-  onFireworkExplode?: (pattern: FireworkPattern) => void;
-  onFireworkCrackle?: () => void;
 }
 
 interface Star {
@@ -46,6 +44,20 @@ interface DustMote {
   vx: number;
   vy: number;
   radius: number;
+  alpha: number;
+  color: string;
+}
+
+interface MarigoldPetal {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  w: number;
+  h: number;
+  rot: number;
+  rotSpeed: number;
+  swayPhase: number;
   alpha: number;
   color: string;
 }
@@ -120,11 +132,12 @@ interface SparkleGlint {
   color: string;
 }
 
-const GOLD_PALETTE = ['#FFD700', '#FFE899', '#F5C451', '#FFF8DC'] as const;
-const CHAMPAGNE_PALETTE = ['#F7E7CE', '#FFE4B5', '#FFD700', '#FFFFFF'] as const;
-const ROSE_GOLD_PALETTE = ['#E8A4B3', '#FF8CA2', '#FFD700', '#FFE8D6'] as const;
-const JEWEL_PALETTE = ['#FFD700', '#E8A4B3', '#A8C8FF', '#FFF3C4'] as const;
-const CONFETTI_COLORS = ['#FFD700', '#F3D98B', '#E8A4B3', '#FFF5CC', '#D4A63A'] as const;
+const GOLD_PALETTE = ['#FFD700', '#FFE8A0', '#FFAB4A', '#FFF3DA'] as const;
+const CREAM_PALETTE = ['#FFF3DA', '#FFE4B5', '#FFD700', '#FFEBD2'] as const;
+const ROSE_GOLD_PALETTE = ['#F497A9', '#FF8DA1', '#FFD700', '#FFE6DC'] as const;
+const MARIGOLD_PALETTE = ['#FFD700', '#FFAB4A', '#F497A9', '#FFF3DA'] as const;
+const CONFETTI_COLORS = ['#FFD700', '#FFAB4A', '#F497A9', '#FFF3DA', '#D95D6E'] as const;
+const PETAL_COLORS = ['#FFAB4A', '#F49B33', '#FFD066', '#E88B9E'] as const;
 
 const ALL_PATTERNS: readonly FireworkPattern[] = [
   'chrysanthemum',
@@ -163,18 +176,13 @@ export function SkyCanvas({
   burstTrigger,
   grandSalvoTrigger,
   starBurstTrigger,
+  proposalCelebrationTrigger,
   launchRequest,
   reducedMotion,
-  onFireworkLaunch,
-  onFireworkExplode,
-  onFireworkCrackle,
 }: SkyCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const modeRef = useRef<SkyMode>(mode);
   const reducedMotionRef = useRef<boolean>(reducedMotion);
-  const onLaunchRef = useRef(onFireworkLaunch);
-  const onExplodeRef = useRef(onFireworkExplode);
-  const onCrackleRef = useRef(onFireworkCrackle);
 
   const launchQueueRef = useRef<Array<{ pattern: FireworkPattern; xRatio?: number; yRatio?: number }>>([]);
   const confettiBurstRef = useRef<number>(0);
@@ -187,12 +195,6 @@ export function SkyCanvas({
   useEffect(() => {
     reducedMotionRef.current = reducedMotion;
   }, [reducedMotion]);
-
-  useEffect(() => {
-    onLaunchRef.current = onFireworkLaunch;
-    onExplodeRef.current = onFireworkExplode;
-    onCrackleRef.current = onFireworkCrackle;
-  }, [onFireworkCrackle, onFireworkExplode, onFireworkLaunch]);
 
   useEffect(() => {
     if (burstTrigger > 0 && !reducedMotionRef.current) {
@@ -227,6 +229,18 @@ export function SkyCanvas({
   }, [starBurstTrigger]);
 
   useEffect(() => {
+    if (proposalCelebrationTrigger > 0 && !reducedMotionRef.current) {
+      confettiBurstRef.current += 44;
+      launchQueueRef.current.push(
+        { pattern: 'heart', xRatio: 0.5, yRatio: 0.28 },
+        { pattern: 'willow', xRatio: 0.25, yRatio: 0.3 },
+        { pattern: 'willow', xRatio: 0.75, yRatio: 0.3 },
+        { pattern: 'glitter', xRatio: 0.5, yRatio: 0.22 }
+      );
+    }
+  }, [proposalCelebrationTrigger]);
+
+  useEffect(() => {
     if (launchRequest && !reducedMotionRef.current) {
       const pattern =
         launchRequest.pattern ??
@@ -257,6 +271,7 @@ export function SkyCanvas({
 
     let stars: Star[] = [];
     let dust: DustMote[] = [];
+    let petals: MarigoldPetal[] = [];
     const confetti: ConfettiPiece[] = [];
     const flashes: SkyFlash[] = [];
     const subBursts: SubBurst[] = [];
@@ -268,9 +283,9 @@ export function SkyCanvas({
     const bgCtx = bgCanvas.getContext('2d');
     let lastCachedMode: SkyMode | null = null;
 
-    const sparkCap = () => (tier === 'low' ? 240 : tier === 'medium' ? 380 : 520);
+    const sparkCap = () => (tier === 'low' ? 180 : tier === 'medium' ? 380 : 520);
     const scaleCount = (base: number) =>
-      Math.max(12, Math.round(base * (tier === 'low' ? 0.58 : tier === 'medium' ? 0.8 : 1)));
+      Math.max(12, Math.round(base * (tier === 'low' ? 0.52 : tier === 'medium' ? 0.8 : 1)));
 
     const rebuildBackgroundCache = (currentMode: SkyMode) => {
       if (!bgCtx || width <= 0 || height <= 0) return;
@@ -278,31 +293,34 @@ export function SkyCanvas({
       bgCanvas.height = Math.max(1, Math.floor(height));
 
       const grad = bgCtx.createLinearGradient(0, 0, 0, height);
-      grad.addColorStop(0, currentMode === 'finale' ? '#020204' : '#040406');
-      grad.addColorStop(0.56, currentMode === 'finale' ? '#060810' : '#070A12');
-      grad.addColorStop(1, '#0B0F1A');
+      grad.addColorStop(0, currentMode === 'finale' ? '#090205' : '#0B0306');
+      grad.addColorStop(0.55, currentMode === 'proposal' ? '#17050B' : '#14050B');
+      grad.addColorStop(1, currentMode === 'finale' ? '#240A13' : '#1F0810');
       bgCtx.fillStyle = grad;
       bgCtx.fillRect(0, 0, width, height);
 
       const bloomAlpha =
         currentMode === 'finale'
+          ? 0.16
+          : currentMode === 'proposal'
           ? 0.14
-          : currentMode === 'fireworks'
-          ? 0.09
           : currentMode === 'wish-star'
-          ? 0.11
-          : 0.075;
+          ? 0.12
+          : currentMode === 'petals'
+          ? 0.095
+          : 0.085;
       const bloom = bgCtx.createRadialGradient(
         width * 0.5,
-        height * 0.44,
+        height * 0.45,
         0,
         width * 0.5,
-        height * 0.44,
-        Math.max(width, height) * 0.58
+        height * 0.45,
+        Math.max(width, height) * 0.6
       );
-      bloom.addColorStop(0, `rgba(255, 215, 0, ${bloomAlpha})`);
-      bloom.addColorStop(0.45, 'rgba(232, 164, 179, 0.032)');
-      bloom.addColorStop(1, 'rgba(4, 4, 6, 0)');
+      bloom.addColorStop(0, `rgba(255, 184, 72, ${bloomAlpha})`);
+      bloom.addColorStop(0.42, 'rgba(244, 151, 169, 0.055)');
+      bloom.addColorStop(0.75, 'rgba(130, 32, 52, 0.04)');
+      bloom.addColorStop(1, 'rgba(13, 4, 8, 0)');
       bgCtx.fillStyle = bloom;
       bgCtx.fillRect(0, 0, width, height);
 
@@ -337,22 +355,38 @@ export function SkyCanvas({
           x: Math.random() * width,
           y: Math.random() * height,
           radius: 0.45 + Math.random() * 1.35,
-          baseAlpha: 0.16 + Math.random() * 0.62,
+          baseAlpha: 0.16 + Math.random() * 0.58,
           twinkleSpeed: 0.45 + Math.random() * 1.3,
           phase: Math.random() * Math.PI * 2,
-          color: roll > 0.72 ? '#FFE6A0' : roll > 0.52 ? '#F6DCE2' : '#EBF0FA',
+          color: roll > 0.68 ? '#FFE1A0' : roll > 0.4 ? '#FAD0D9' : '#FFF3DA',
         };
       });
 
-      const dustBase = Math.min(40, Math.max(18, Math.floor(width / 38)));
+      const dustBase = Math.min(36, Math.max(16, Math.floor(width / 42)));
       dust = Array.from({ length: scaleCount(dustBase) }, () => ({
         x: Math.random() * width,
         y: Math.random() * height,
-        vx: (Math.random() - 0.5) * 0.16,
-        vy: -0.07 - Math.random() * 0.2,
-        radius: 0.85 + Math.random() * 1.6,
-        alpha: 0.14 + Math.random() * 0.34,
-        color: Math.random() > 0.28 ? '#FFD700' : '#E8A4B3',
+        vx: (Math.random() - 0.5) * 0.14,
+        vy: -0.09 - Math.random() * 0.22,
+        radius: 0.9 + Math.random() * 1.8,
+        alpha: 0.16 + Math.random() * 0.34,
+        color: Math.random() > 0.35 ? '#FFBE55' : '#F497A9',
+      }));
+
+      // Subtle slow-drifting marigold & rose petals
+      const petalCount = tier === 'low' ? 6 : tier === 'medium' ? 9 : 12;
+      petals = Array.from({ length: petalCount }, () => ({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        vx: (Math.random() - 0.5) * 0.2,
+        vy: 0.2 + Math.random() * 0.28,
+        w: 4 + Math.random() * 3.5,
+        h: 7 + Math.random() * 4.5,
+        rot: Math.random() * Math.PI * 2,
+        rotSpeed: (Math.random() - 0.5) * 0.015,
+        swayPhase: Math.random() * Math.PI * 2,
+        alpha: 0.2 + Math.random() * 0.24,
+        color: PETAL_COLORS[Math.floor(Math.random() * PETAL_COLORS.length)],
       }));
     };
 
@@ -404,7 +438,6 @@ export function SkyCanvas({
     const explodeRocket = (rocket: Rocket) => {
       if (sparks.length > sparkCap()) return;
       const sScale = width < 520 ? 0.72 : 1;
-      onExplodeRef.current?.(rocket.pattern);
       pushFlash(rocket.x, rocket.y, rocket.palette[0], width < 520 ? 120 : 190);
 
       if (rocket.pattern === 'heart') {
@@ -447,7 +480,7 @@ export function SkyCanvas({
             life: 0,
             maxLife: 1.1 + Math.random() * 0.55,
             size: 2.0 + Math.random() * 1.2,
-            color: JEWEL_PALETTE[Math.floor(Math.random() * JEWEL_PALETTE.length)],
+            color: MARIGOLD_PALETTE[Math.floor(Math.random() * MARIGOLD_PALETTE.length)],
             gravity: 0.036,
             drag: 0.964,
             twinkle: false,
@@ -471,7 +504,7 @@ export function SkyCanvas({
             life: 0,
             maxLife: 2.1 + Math.random() * 0.75,
             size: 1.45 + Math.random() * 0.9,
-            color: CHAMPAGNE_PALETTE[Math.floor(Math.random() * CHAMPAGNE_PALETTE.length)],
+            color: CREAM_PALETTE[Math.floor(Math.random() * CREAM_PALETTE.length)],
             gravity: 0.072,
             drag: 0.958,
             twinkle: true,
@@ -570,7 +603,7 @@ export function SkyCanvas({
         paletteRoll > 0.65
           ? GOLD_PALETTE
           : paletteRoll > 0.32
-          ? CHAMPAGNE_PALETTE
+          ? CREAM_PALETTE
           : ROSE_GOLD_PALETTE;
       const x =
         xRatio !== undefined
@@ -583,7 +616,6 @@ export function SkyCanvas({
 
       const distY = Math.max(120, height - targetY);
       const speedY = Math.sqrt(2 * 0.08 * distY) * 0.9;
-      onLaunchRef.current?.();
 
       rockets.push({
         x,
@@ -631,9 +663,20 @@ export function SkyCanvas({
         ctx.arc(mote.x, mote.y, mote.radius, 0, Math.PI * 2);
         ctx.fill();
       }
+      for (const p of petals) {
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.w * 0.5, p.h * 0.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
       drawFourPointSparkle(ctx, width * 0.16, height * 0.22, 9, '#FFD700', 0.55);
-      drawFourPointSparkle(ctx, width * 0.84, height * 0.3, 11, '#FFF3C4', 0.5);
-      drawFourPointSparkle(ctx, width * 0.24, height * 0.76, 8, '#E8A4B3', 0.45);
+      drawFourPointSparkle(ctx, width * 0.84, height * 0.3, 11, '#FFF3DA', 0.5);
+      drawFourPointSparkle(ctx, width * 0.24, height * 0.76, 8, '#F497A9', 0.48);
       ctx.globalAlpha = 1;
     };
 
@@ -661,11 +704,6 @@ export function SkyCanvas({
     const minFrameMs = tier === 'low' ? 32 : 24;
 
     const frame = (now: number) => {
-      if (document.hidden) {
-        lastTime = now;
-        rafId = window.requestAnimationFrame(frame);
-        return;
-      }
       if (now - lastTime < minFrameMs) {
         rafId = window.requestAnimationFrame(frame);
         return;
@@ -731,7 +769,6 @@ export function SkyCanvas({
               crackleFired: true,
             });
           }
-          onExplodeRef.current?.('peony');
           subBursts.splice(i, 1);
         }
       }
@@ -746,31 +783,34 @@ export function SkyCanvas({
         }
       }
 
-      // Ambient periodic fireworks by scene
-      rocketTimer += dt;
-      const autoInterval =
-        currentMode === 'finale'
-          ? 0.95
-          : currentMode === 'fireworks'
-          ? 2.2
-          : currentMode === 'balloons'
-          ? 4.6
-          : currentMode === 'opening'
-          ? 5.2
-          : 6.0;
-      if (rocketTimer >= autoInterval) {
-        rocketTimer = 0;
-        const p =
-          currentMode === 'opening' || currentMode === 'wish-star'
-            ? 'willow'
-            : ALL_PATTERNS[Math.floor(Math.random() * ALL_PATTERNS.length)];
-        spawnRocket(p);
+      // Ambient periodic fireworks by scene (kept completely calm during petals and proposal)
+      if (currentMode !== 'proposal' && currentMode !== 'petals' && currentMode !== 'our-story') {
+        rocketTimer += dt;
+        const autoInterval =
+          currentMode === 'finale'
+            ? tier === 'low'
+              ? 1.45
+              : 0.95
+            : currentMode === 'opening'
+            ? 5.4
+            : 6.0;
+        if (rocketTimer >= autoInterval) {
+          rocketTimer = 0;
+          const p =
+            currentMode === 'opening' || currentMode === 'wish-star'
+              ? 'willow'
+              : ALL_PATTERNS[Math.floor(Math.random() * ALL_PATTERNS.length)];
+          spawnRocket(p);
+        }
       }
 
-      // Continuous golden confetti during fireworks & finale
-      if (currentMode === 'finale' || currentMode === 'fireworks') {
+      // Continuous golden confetti during finale only
+      if (currentMode === 'finale') {
         confettiTimer += dt;
-        if (confettiTimer >= 0.52 && confetti.length < (tier === 'low' ? 24 : 46)) {
+        if (
+          confettiTimer >= (tier === 'low' ? 0.72 : 0.52) &&
+          confetti.length < (tier === 'low' ? 20 : 46)
+        ) {
           confettiTimer = 0;
           spawnConfetti(2);
         }
@@ -790,7 +830,7 @@ export function SkyCanvas({
         });
       }
 
-      // Dust motes
+      // Diya-light dust motes
       for (const mote of dust) {
         mote.x += mote.vx * dt * 60;
         mote.y += mote.vy * dt * 60;
@@ -805,6 +845,28 @@ export function SkyCanvas({
         ctx.beginPath();
         ctx.arc(mote.x, mote.y, mote.radius, 0, Math.PI * 2);
         ctx.fill();
+      }
+      // Subtle slow-drifting marigold petals
+      for (const p of petals) {
+        p.swayPhase += dt * 0.9;
+        p.rot += p.rotSpeed * dt * 60;
+        p.x += (p.vx + Math.sin(p.swayPhase) * 0.25) * dt * 60;
+        p.y += p.vy * dt * 60;
+        if (p.y > height + 14) {
+          p.y = -14;
+          p.x = Math.random() * width;
+        }
+        if (p.x < -14) p.x = width + 14;
+        if (p.x > width + 14) p.x = -14;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.globalAlpha = p.alpha;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.w * 0.5, p.h * 0.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
       ctx.globalAlpha = 1;
 
@@ -896,7 +958,6 @@ export function SkyCanvas({
         if (!s.crackleFired && !crackleQueued && s.life / s.maxLife > 0.66) {
           s.crackleFired = true;
           crackleQueued = true;
-          onCrackleRef.current?.();
         }
 
         s.prevX = s.x;
@@ -932,7 +993,17 @@ export function SkyCanvas({
     };
 
     const handleVisibility = () => {
-      if (!document.hidden) lastTime = performance.now();
+      if (document.hidden) {
+        if (rafId) {
+          window.cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        return;
+      }
+      if (!rafId) {
+        lastTime = performance.now();
+        rafId = window.requestAnimationFrame(frame);
+      }
     };
 
     window.addEventListener('resize', resize);
@@ -940,7 +1011,7 @@ export function SkyCanvas({
     rafId = window.requestAnimationFrame(frame);
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      if (rafId) window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
       document.removeEventListener('visibilitychange', handleVisibility);
     };

@@ -67,18 +67,18 @@ export function WishStarScene({
         >
           <span
             aria-hidden="true"
-            className="animate-ambient pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(255,215,0,0.42)_0%,rgba(232,164,179,0.1)_48%,transparent_74%)] blur-md"
+            className="animate-diya pointer-events-none absolute inset-0 rounded-full bg-[radial-gradient(circle,rgba(255,186,78,0.48)_0%,rgba(244,151,169,0.16)_48%,transparent_74%)] blur-md"
           />
           <svg
             aria-hidden="true"
             viewBox="0 0 64 64"
-            className="relative z-10 h-16 w-16 drop-shadow-[0_0_24px_rgba(255,215,0,0.9)]"
+            className="relative z-10 h-16 w-16 drop-shadow-[0_0_24px_rgba(255,196,72,0.92)]"
           >
             <defs>
               <linearGradient id="wishStarGrad" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#FFFFFF" />
+                <stop offset="0%" stopColor="#FFF8E6" />
                 <stop offset="45%" stopColor="#FFD700" />
-                <stop offset="100%" stopColor="#E69B3A" />
+                <stop offset="100%" stopColor="#F08A4B" />
               </linearGradient>
             </defs>
             <path
@@ -89,7 +89,7 @@ export function WishStarScene({
         </motion.button>
 
         {!wished ? (
-          <p className="text-xs tracking-[0.16em] text-[#F3D98B]/90">
+          <p className="text-sm tracking-[0.1em] text-[#FFD98A]">
             {EXPERIENCE_COPY.wishStar.starHint}
           </p>
         ) : (
@@ -104,7 +104,7 @@ export function WishStarScene({
                     : { opacity: 0, y: 12 }
                 }
                 transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-                className="font-display text-[clamp(1.45rem,3.4vw,2.15rem)] font-medium text-[#FFF3C4]"
+                className="font-display text-[clamp(1.55rem,4vw,2.25rem)] font-medium text-[#FFF3DA]"
               >
                 {line}
               </motion.p>
@@ -120,7 +120,7 @@ export function WishStarScene({
                 <button
                   type="button"
                   onClick={onNext}
-                  className="gold-glow-btn inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-full px-8 py-3 text-sm font-medium tracking-[0.04em] text-[#FFF6D6] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD700]/80 sm:text-base"
+                  className="gold-glow-btn inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-full px-8 py-3 text-base font-medium tracking-[0.04em] text-[#FFF6DC] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD700]/80"
                 >
                   <span>{EXPERIENCE_COPY.wishStar.nextLabel}</span>
                   <ArrowRight className="h-4 w-4 text-[#FFD700]" aria-hidden="true" />

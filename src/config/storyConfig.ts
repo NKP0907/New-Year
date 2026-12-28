@@ -1,6 +1,6 @@
 /**
- * Central personalization configuration for the New Year 2027 experience.
- * Edit the values in `PERSONAL` to customize names, dates, and timezone.
+ * Central personalization configuration for the New Year 2027 surprise.
+ * Edit `PERSONAL`, `OUR_STORY_MESSAGES`, `PETALS_LINE`, and `PROPOSAL_QUESTION` below.
  */
 
 export const PERSONAL = {
@@ -13,50 +13,78 @@ export const PERSONAL = {
   COUNTDOWN_TARGET_ISO: '2027-01-01T00:00:00+05:30',
 } as const;
 
+export interface StoryMessage {
+  sender: 'her' | 'you';
+  text: string;
+}
+
+/**
+ * Editable chat milestones for Scene 2 ("Our Story").
+ * Replace these placeholder lines with your own short, real milestones (under ~8 words each).
+ */
+export const OUR_STORY_MESSAGES: ReadonlyArray<StoryMessage> = [
+  { sender: 'you', text: 'That first message on 22 September...' },
+  { sender: 'her', text: 'And the wait for your first reply' },
+  { sender: 'you', text: 'Bas thodi si baat shuru hui thi' },
+  { sender: 'her', text: 'Phir baatein kab lambi ho gayi' },
+  { sender: 'you', text: 'Late night chats became my favorite part' },
+  { sender: 'her', text: 'Chhoti si hasi, bina wajah smile' },
+  { sender: 'you', text: 'And somehow, here we are today' },
+];
+
+/**
+ * Editable single line shown on Scene 3 ("Just Us" / Petals).
+ * Replace this placeholder with your own gentle sentence.
+ */
+export const PETALS_LINE = "I'm really glad we're still here together.";
+
+/**
+ * Editable proposal line shown big and centered on the Proposal scene.
+ * Replace this placeholder with your own exact words whenever you're ready.
+ */
+export const PROPOSAL_QUESTION = 'Will you start 2027 with me?';
+
 export const EXPERIENCE_COPY = {
   opening: {
     greeting: `Hey, ${PERSONAL.HER_NAME}...`,
-    subtitle: 'I have a little surprise for you.',
-    ctaLabel: 'ENTER THE MAGIC ✨',
+    subtitle: 'I have a little surprise for you',
+    ctaLabel: "Let's Go ✨",
   },
-  balloons: {
-    heading: "Let's make a wish...",
-    subtext: 'Blow into the microphone to fill your balloon 🎈',
-    privacyNote: 'Microphone audio is processed locally in your browser — never recorded or uploaded.',
-    micButtonLabel: 'Enable Microphone',
-    micActiveLabel: 'Blow gently into your mic...',
-    micDeniedNote: 'Microphone unavailable — use the hold button below instead.',
-    holdButtonLabel: 'Press and Hold to Inflate',
-    releaseButtonLabel: 'Release Balloon ✨',
-    popToastMessages: ['Make a wish ✨', 'Keep smiling ✨', 'Pure magic ✨', 'Happy 2027 ✨'],
-    nextLabel: 'Light Up the Sky',
+  ourStory: {
+    subtitle: `Since ${PERSONAL.MEETING_DATE}`,
+    tapHint: 'Tap anywhere to continue',
+    nextLabel: 'Next',
   },
-  fireworks: {
-    heading: "Let's light up the sky! ✨",
-    hint: 'Tap anywhere on the sky or pick a launch pad below',
-    finaleButtonLabel: 'Grand Finale 🎆',
-    nextLabel: 'Make a Wish',
+  petals: {
+    line: PETALS_LINE,
+    continueHint: 'tap to continue',
   },
   wishStar: {
-    prompt: 'Close your eyes and make a little wish...',
+    prompt: 'Close your eyes, make a wish...',
     starHint: 'Tap the glowing star',
     messages: [
       'More happiness.',
       'More laughter.',
-      'More beautiful memories.',
-      'More reasons to smile.',
+      'Sweet memories.',
+      'Always together.',
     ],
-    nextLabel: `Welcome ${PERSONAL.NEW_YEAR}`,
+    nextLabel: 'I have a question',
+  },
+  proposal: {
+    leadLine: 'Through it all, we stayed.',
+    question: PROPOSAL_QUESTION,
+    acceptLabel: 'Yes 💛',
+    acceptedLine: 'Thank you... 2027 is ours.',
   },
   finale: {
     helloTitle: `HELLO, ${PERSONAL.NEW_YEAR}!`,
     happyNewYear: `HAPPY NEW YEAR, ${PERSONAL.HER_NAME.toUpperCase()}! ❤️`,
-    wishLine:
-      'May this year bring you endless happiness, beautiful memories and countless reasons to smile.',
-    crossedLine: `I'm glad our paths crossed on ${PERSONAL.MEETING_DATE}.`,
-    closingLine: 'Keep smiling. Keep shining. ❤️',
+    togetherLine: `Starting ${PERSONAL.NEW_YEAR} together.`,
+    wishLine: 'Wishing you endless joy and sweet memories.',
+    crossedLine: `From ${PERSONAL.MEETING_DATE} to today.`,
+    closingLine: 'Keep smiling, always. ❤️',
     countdownPassedLabel: `Happy New Year ${PERSONAL.NEW_YEAR}!`,
-    celebrateAgainLabel: 'Celebrate Again 🎆',
-    replayLabel: 'Replay From Beginning ↻',
+    celebrateAgainLabel: 'Celebrate Again',
+    replayLabel: 'Watch Again ↻',
   },
 } as const;

@@ -65,7 +65,7 @@ export function OpeningScene({ onEnter, reducedMotion }: OpeningSceneProps) {
           className="opening-rule gold-hairline my-7 h-px w-28 origin-center"
         />
 
-        <p className="opening-sub font-display text-[clamp(1.4rem,3.2vw,2.15rem)] font-normal italic leading-[1.35] text-[#EDE6D6] text-balance">
+        <p className="opening-sub font-display text-[clamp(1.45rem,3.6vw,2.25rem)] font-normal italic leading-[1.32] text-[#FFF1DC] text-balance">
           {EXPERIENCE_COPY.opening.subtitle}
         </p>
 
@@ -73,7 +73,7 @@ export function OpeningScene({ onEnter, reducedMotion }: OpeningSceneProps) {
           <button
             type="button"
             onClick={onEnter}
-            className="gold-glow-btn inline-flex min-h-13 cursor-pointer items-center justify-center rounded-full px-9 py-3.5 text-sm font-semibold tracking-[0.1em] text-[#FFF6D6] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD700]/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#040406] sm:text-base"
+            className="gold-glow-btn inline-flex min-h-13 cursor-pointer items-center justify-center rounded-full px-10 py-3.5 text-base font-semibold tracking-[0.06em] text-[#FFF6DC] whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD700]/80 focus-visible:ring-offset-2 focus-visible:ring-offset-[#0D0408]"
           >
             {EXPERIENCE_COPY.opening.ctaLabel}
           </button>

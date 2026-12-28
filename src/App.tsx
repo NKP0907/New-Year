@@ -3,20 +3,60 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { BalloonsLayer } from './components/BalloonsLayer';
 import { CursorGlow } from './components/CursorGlow';
 import { SceneChrome } from './components/SceneChrome';
-import { SkyCanvas, type FireworkLaunchRequest } from './components/SkyCanvas';
-import { BalloonWishScene } from './components/scenes/BalloonWishScene';
-import { FinalRevealScene } from './components/scenes/FinalRevealScene';
-import { FireworksScene } from './components/scenes/FireworksScene';
+import { SkyCanvas } from './components/SkyCanvas';
 import { OpeningScene } from './components/scenes/OpeningScene';
-import { WishStarScene } from './components/scenes/WishStarScene';
-import { audioManager, type AudioStatusSnapshot } from './utils/audioManager';
-import type { FireworkPattern } from './utils/fireworksMath';
+import { audioManager } from './utils/audioManager';
 import { type SceneId, resolveInitialScene } from './utils/sceneFlow';
+
+// Lazy-load non-opening scenes so the first screen ships with the smallest possible JS bundle
+const loadOurStoryScene = () => import('./components/scenes/OurStoryScene');
+const loadPetalsScene = () => import('./components/scenes/PetalsScene');
+const loadWishStarScene = () => import('./components/scenes/WishStarScene');
+const loadProposalScene = () => import('./components/scenes/ProposalScene');
+const loadFinalRevealScene = () => import('./components/scenes/FinalRevealScene');
+
+const OurStoryScene = lazy(() =>
+  loadOurStoryScene().then((m) => ({ default: m.OurStoryScene }))
+);
+const PetalsScene = lazy(() =>
+  loadPetalsScene().then((m) => ({ default: m.PetalsScene }))
+);
+const WishStarScene = lazy(() =>
+  loadWishStarScene().then((m) => ({ default: m.WishStarScene }))
+);
+const ProposalScene = lazy(() =>
+  loadProposalScene().then((m) => ({ default: m.ProposalScene }))
+);
+const FinalRevealScene = lazy(() =>
+  loadFinalRevealScene().then((m) => ({ default: m.FinalRevealScene }))
+);
+
+const NEXT_SCENE_PREFETCH: Partial<Record<SceneId, () => Promise<unknown>>> = {
+  opening: loadOurStoryScene,
+  'our-story': loadPetalsScene,
+  petals: loadWishStarScene,
+  'wish-star': loadProposalScene,
+  proposal: loadFinalRevealScene,
+};
+
+function scheduleIdleWork(callback: () => void, timeoutFallbackMs: number): () => void {
+  if (typeof window === 'undefined') return () => {};
+  const win = window as Window & {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+    cancelIdleCallback?: (id: number) => void;
+  };
+  if (win.requestIdleCallback && win.cancelIdleCallback) {
+    const id = win.requestIdleCallback(callback, { timeout: timeoutFallbackMs });
+    return () => win.cancelIdleCallback?.(id);
+  }
+  const timerId = window.setTimeout(callback, timeoutFallbackMs);
+  return () => window.clearTimeout(timerId);
+}
 
 function usePrefersReducedMotion(): boolean {
   const [reduced, setReduced] = useState<boolean>(() => {
@@ -41,39 +81,95 @@ export default function App() {
     resolveInitialScene(typeof window !== 'undefined' ? window.location.search : '')
   );
 
-  // Audio strictly muted until explicit user interaction
-  const [musicEnabled, setMusicEnabled] = useState<boolean>(false);
-  const [sfxEnabled, setSfxEnabled] = useState<boolean>(false);
-  const [masterVolume, setMasterVolume] = useState<number>(0.85);
-  const [musicVolume, setMusicVolume] = useState<number>(0.55);
-  const [audioStatus, setAudioStatus] = useState<AudioStatusSnapshot>(() =>
-    audioManager.getSnapshot()
-  );
+  // Defer ambient canvas, cursor glow, and balloons a beat after first paint
+  const [ambientReady, setAmbientReady] = useState<boolean>(false);
+
+  // Background music is on by default (with first-gesture fallback if browser blocks autoplay)
+  const [musicEnabled, setMusicEnabled] = useState<boolean>(true);
 
   const [burstTrigger, setBurstTrigger] = useState<number>(0);
   const [grandSalvoTrigger, setGrandSalvoTrigger] = useState<number>(0);
   const [starBurstTrigger, setStarBurstTrigger] = useState<number>(0);
+  const [proposalCelebrationTrigger, setProposalCelebrationTrigger] = useState<number>(0);
   const [clusterTrigger, setClusterTrigger] = useState<number>(0);
-  const [launchRequest, setLaunchRequest] = useState<FireworkLaunchRequest | null>(null);
-  const launchIdRef = useRef<number>(1);
   const [isSweeping, setIsSweeping] = useState<boolean>(false);
 
+  const sweepTimerRef = useRef<number | null>(null);
+  const acceptTimerRef = useRef<number | null>(null);
+
+  const clearPendingTimers = useCallback(() => {
+    if (sweepTimerRef.current !== null) {
+      window.clearTimeout(sweepTimerRef.current);
+      sweepTimerRef.current = null;
+    }
+    if (acceptTimerRef.current !== null) {
+      window.clearTimeout(acceptTimerRef.current);
+      acceptTimerRef.current = null;
+    }
+  }, []);
+
   useEffect(() => {
-    const unsubscribe = audioManager.subscribe(setAudioStatus);
+    return scheduleIdleWork(() => setAmbientReady(true), 80);
+  }, []);
+
+  useEffect(() => {
+    audioManager.setMusicEnabled(true);
     return () => {
-      unsubscribe();
+      clearPendingTimers();
       audioManager.dispose();
     };
-  }, []);
+  }, [clearPendingTimers]);
+
+  // If the browser blocked initial autoplay, start music on the very first user gesture
+  useEffect(() => {
+    if (!musicEnabled) return;
+    const unlock = (event: Event) => {
+      const target = event.target as Element | null;
+      if (target?.closest('[data-music-toggle]')) return;
+      audioManager.tryUnlockMusic();
+    };
+    window.addEventListener('pointerdown', unlock, { once: true, passive: true });
+    window.addEventListener('keydown', unlock, { once: true, passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+    };
+  }, [musicEnabled]);
 
   useEffect(() => {
     document.body.dataset.scene = scene;
   }, [scene]);
 
+  // Prefetch the next scene chunk once the current scene has settled
+  useEffect(() => {
+    const loader = NEXT_SCENE_PREFETCH[scene];
+    if (!loader) return;
+    let cancelIdle: (() => void) | null = null;
+    const delayId = window.setTimeout(() => {
+      cancelIdle = scheduleIdleWork(() => {
+        void loader().catch(() => {
+          // Ignore prefetch failure; React.lazy retries on navigation
+        });
+      }, 400);
+    }, 350);
+
+    return () => {
+      window.clearTimeout(delayId);
+      cancelIdle?.();
+    };
+  }, [scene]);
+
   const triggerSweep = useCallback(() => {
     if (reducedMotion) return;
+    if (sweepTimerRef.current !== null) {
+      window.clearTimeout(sweepTimerRef.current);
+      sweepTimerRef.current = null;
+    }
     setIsSweeping(true);
-    window.setTimeout(() => setIsSweeping(false), 950);
+    sweepTimerRef.current = window.setTimeout(() => {
+      setIsSweeping(false);
+      sweepTimerRef.current = null;
+    }, 950);
   }, [reducedMotion]);
 
   const handleToggleMusic = useCallback(() => {
@@ -84,86 +180,55 @@ export default function App() {
     });
   }, []);
 
-  const handleToggleSfx = useCallback(() => {
-    setSfxEnabled((prev) => {
-      const next = !prev;
-      audioManager.setSfxEnabled(next);
-      if (next) audioManager.playSparkle();
-      return next;
-    });
-  }, []);
-
-  const handleMasterVolumeChange = useCallback((val: number) => {
-    setMasterVolume(val);
-    audioManager.setMasterVolume(val);
-  }, []);
-
-  const handleMusicVolumeChange = useCallback((val: number) => {
-    setMusicVolume(val);
-    audioManager.setMusicVolume(val);
-  }, []);
-
-  const handleFireworkLaunch = useCallback(() => {
-    audioManager.playFireworkLaunch();
-  }, []);
-
-  const handleFireworkExplode = useCallback((pattern: FireworkPattern) => {
-    audioManager.playFireworkBurst(pattern);
-  }, []);
-
-  const handleFireworkCrackle = useCallback(() => {
-    audioManager.playFireworkCrackle();
-  }, []);
-
-  // Scene 1 -> Scene 2 (activates Howler audio, balloons & intro firework)
+  // Scene 1 -> Scene 2 ("our-story")
   const handleEnterMagic = useCallback(() => {
-    audioManager.setMasterVolume(masterVolume);
-    audioManager.setMusicVolume(musicVolume);
-    setMusicEnabled(true);
-    setSfxEnabled(true);
-    audioManager.setMusicEnabled(true);
-    audioManager.setSfxEnabled(true);
-    audioManager.playCelebration();
+    if (acceptTimerRef.current !== null) {
+      window.clearTimeout(acceptTimerRef.current);
+      acceptTimerRef.current = null;
+    }
+    audioManager.tryUnlockMusic();
+    audioManager.preloadChatPop();
 
-    setScene('balloons');
+    setScene('our-story');
     setBurstTrigger((prev) => prev + 1);
-    setClusterTrigger((prev) => prev + 1);
     triggerSweep();
-  }, [masterVolume, musicVolume, triggerSweep]);
-
-  const handleLaunchAt = useCallback(
-    (xRatio: number, yRatio: number, pattern?: FireworkPattern) => {
-      setLaunchRequest({
-        id: launchIdRef.current++,
-        xRatio,
-        yRatio,
-        pattern,
-      });
-    },
-    []
-  );
+  }, [triggerSweep]);
 
   const handleGrandFinale = useCallback(() => {
-    audioManager.playFinaleSalvo();
     setGrandSalvoTrigger((prev) => prev + 1);
     setClusterTrigger((prev) => prev + 1);
   }, []);
 
   const handleStarTap = useCallback(() => {
-    audioManager.playSparkle();
     setStarBurstTrigger((prev) => prev + 1);
   }, []);
 
-  const handleGoToFinale = useCallback(() => {
-    audioManager.playCelebration();
-    setScene('finale');
-    setGrandSalvoTrigger((prev) => prev + 1);
-    setClusterTrigger((prev) => prev + 1);
+  const handleGoToProposal = useCallback(() => {
+    setScene('proposal');
     triggerSweep();
   }, [triggerSweep]);
 
+  const handleAcceptProposal = useCallback(() => {
+    setProposalCelebrationTrigger((prev) => prev + 1);
+    triggerSweep();
+
+    if (acceptTimerRef.current !== null) {
+      window.clearTimeout(acceptTimerRef.current);
+      acceptTimerRef.current = null;
+    }
+    acceptTimerRef.current = window.setTimeout(() => {
+      acceptTimerRef.current = null;
+      setScene('finale');
+      setGrandSalvoTrigger((prev) => prev + 1);
+      setClusterTrigger((prev) => prev + 1);
+    }, reducedMotion ? 320 : 1450);
+  }, [reducedMotion, triggerSweep]);
+
   const handleReplay = useCallback(() => {
-    audioManager.playSparkle();
+    if (acceptTimerRef.current !== null) {
+      window.clearTimeout(acceptTimerRef.current);
+      acceptTimerRef.current = null;
+    }
     setScene('opening');
     triggerSweep();
   }, [triggerSweep]);
@@ -171,46 +236,58 @@ export default function App() {
   const handleSelectScene = useCallback(
     (target: SceneId) => {
       if (target === scene) return;
-      audioManager.playSparkle();
+      if (acceptTimerRef.current !== null) {
+        window.clearTimeout(acceptTimerRef.current);
+        acceptTimerRef.current = null;
+      }
+      if (target === 'our-story') {
+        audioManager.preloadChatPop();
+      }
       setScene(target);
       if (target === 'finale') {
         setGrandSalvoTrigger((prev) => prev + 1);
-      } else if (target === 'balloons') {
         setClusterTrigger((prev) => prev + 1);
       }
     },
     [scene]
   );
 
-  const showFloatingBalloons = scene !== 'opening' && scene !== 'wish-star';
+  // Hide ambient floating balloons during calm/focused scenes
+  const showFloatingBalloons =
+    ambientReady &&
+    scene !== 'opening' &&
+    scene !== 'petals' &&
+    scene !== 'wish-star' &&
+    scene !== 'proposal';
 
   return (
-    <div className="relative min-h-dvh w-full overflow-x-hidden bg-[#040406] text-white">
-      <SkyCanvas
-        mode={scene}
-        burstTrigger={burstTrigger}
-        grandSalvoTrigger={grandSalvoTrigger}
-        starBurstTrigger={starBurstTrigger}
-        launchRequest={launchRequest}
-        reducedMotion={reducedMotion}
-        onFireworkLaunch={handleFireworkLaunch}
-        onFireworkExplode={handleFireworkExplode}
-        onFireworkCrackle={handleFireworkCrackle}
-      />
+    <div className="relative min-h-dvh w-full overflow-x-hidden bg-[#0D0408] text-[#FFF8F0]">
+      {ambientReady && (
+        <>
+          <SkyCanvas
+            mode={scene}
+            burstTrigger={burstTrigger}
+            grandSalvoTrigger={grandSalvoTrigger}
+            starBurstTrigger={starBurstTrigger}
+            proposalCelebrationTrigger={proposalCelebrationTrigger}
+            launchRequest={null}
+            reducedMotion={reducedMotion}
+          />
 
-      <CursorGlow reducedMotion={reducedMotion} />
+          <CursorGlow reducedMotion={reducedMotion} />
 
-      <BalloonsLayer
-        active={showFloatingBalloons}
-        releaseClusterTrigger={clusterTrigger}
-        reducedMotion={reducedMotion}
-        onBalloonPop={() => audioManager.playBalloonPop()}
-      />
+          <BalloonsLayer
+            active={showFloatingBalloons}
+            releaseClusterTrigger={clusterTrigger}
+            reducedMotion={reducedMotion}
+          />
+        </>
+      )}
 
       {isSweeping && (
         <div
           aria-hidden="true"
-          className="animate-light-sweep pointer-events-none fixed inset-0 z-20 bg-[radial-gradient(circle_at_center,rgba(255,215,0,0.2)_0%,rgba(232,164,179,0.05)_36%,transparent_72%)]"
+          className="animate-light-sweep pointer-events-none fixed inset-0 z-20 bg-[radial-gradient(circle_at_center,rgba(255,196,84,0.22)_0%,rgba(244,151,169,0.08)_38%,transparent_72%)]"
         />
       )}
 
@@ -219,13 +296,6 @@ export default function App() {
         onSelectScene={handleSelectScene}
         musicEnabled={musicEnabled}
         onToggleMusic={handleToggleMusic}
-        sfxEnabled={sfxEnabled}
-        onToggleSfx={handleToggleSfx}
-        masterVolume={masterVolume}
-        onMasterVolumeChange={handleMasterVolumeChange}
-        musicVolume={musicVolume}
-        onMusicVolumeChange={handleMusicVolumeChange}
-        audioStatus={audioStatus}
       />
 
       <main className="pointer-events-none relative z-20 w-full">
@@ -247,52 +317,60 @@ export default function App() {
               </div>
             )}
 
-            {scene === 'balloons' && (
-              <BalloonWishScene
-                onNext={() => {
-                  audioManager.playSparkle();
-                  setScene('fireworks');
-                  setBurstTrigger((prev) => prev + 1);
-                  triggerSweep();
-                }}
-                onInflateCue={() => audioManager.playBalloonInflate()}
-                onReleaseBalloon={() => {
-                  audioManager.playSparkle();
-                  setClusterTrigger((prev) => prev + 1);
-                  setBurstTrigger((prev) => prev + 1);
-                }}
-                reducedMotion={reducedMotion}
-              />
-            )}
+            {scene !== 'opening' && (
+              <Suspense fallback={<div className="min-h-dvh w-full" aria-hidden="true" />}>
+                {scene === 'our-story' && (
+                  <div className="pointer-events-auto">
+                    <OurStoryScene
+                      onChatPop={() => audioManager.playChatPop()}
+                      onNext={() => {
+                        setScene('petals');
+                        triggerSweep();
+                      }}
+                      reducedMotion={reducedMotion}
+                    />
+                  </div>
+                )}
 
-            {scene === 'fireworks' && (
-              <FireworksScene
-                onLaunchAt={handleLaunchAt}
-                onGrandFinale={handleGrandFinale}
-                onNext={() => {
-                  audioManager.playSparkle();
-                  setScene('wish-star');
-                  triggerSweep();
-                }}
-              />
-            )}
+                {scene === 'petals' && (
+                  <div className="pointer-events-auto">
+                    <PetalsScene
+                      onNext={() => {
+                        setScene('wish-star');
+                        triggerSweep();
+                      }}
+                      reducedMotion={reducedMotion}
+                    />
+                  </div>
+                )}
 
-            {scene === 'wish-star' && (
-              <div className="pointer-events-auto">
-                <WishStarScene
-                  onStarTap={handleStarTap}
-                  onNext={handleGoToFinale}
-                  reducedMotion={reducedMotion}
-                />
-              </div>
-            )}
+                {scene === 'wish-star' && (
+                  <div className="pointer-events-auto">
+                    <WishStarScene
+                      onStarTap={handleStarTap}
+                      onNext={handleGoToProposal}
+                      reducedMotion={reducedMotion}
+                    />
+                  </div>
+                )}
 
-            {scene === 'finale' && (
-              <FinalRevealScene
-                onCelebrateAgain={handleGrandFinale}
-                onReplay={handleReplay}
-                reducedMotion={reducedMotion}
-              />
+                {scene === 'proposal' && (
+                  <div className="pointer-events-auto">
+                    <ProposalScene
+                      onAccept={handleAcceptProposal}
+                      reducedMotion={reducedMotion}
+                    />
+                  </div>
+                )}
+
+                {scene === 'finale' && (
+                  <FinalRevealScene
+                    onCelebrateAgain={handleGrandFinale}
+                    onReplay={handleReplay}
+                    reducedMotion={reducedMotion}
+                  />
+                )}
+              </Suspense>
             )}
           </motion.div>
         </AnimatePresence>

@@ -1,251 +1,251 @@
 import { Howl, Howler } from 'howler';
-import { AUDIO_ASSET_LIST, AUDIO_MANIFEST, type AudioAssetKey } from '../config/audioManifest';
-import { clampVolume, type FireworkPattern } from './fireworksMath';
-
-export interface AudioStatusSnapshot {
-  initialized: boolean;
-  loadedCount: number;
-  missingAssets: string[];
-  totalAssets: number;
-}
-
-type StatusListener = (snapshot: AudioStatusSnapshot) => void;
-
-const SFX_COOLDOWN_MS: Partial<Record<AudioAssetKey, number>> = {
-  fireworkLaunch: 220,
-  fireworkSmall: 160,
-  fireworkLarge: 220,
-  fireworkCrackle: 420,
-  balloonInflate: 750,
-  balloonPop: 90,
-  sparkle: 180,
-};
+import { AUDIO_MANIFEST } from '../config/audioManifest';
+import { clampVolume } from './fireworksMath';
 
 /**
- * Professional Howler.js audio manager for licensed music & firework recordings.
- * Supports smooth fades, master + music volumes, overlap throttling, pitch variation,
- * and graceful fallback status when local /public/audio assets are not yet provided.
+ * Howler.js audio manager for the looping background soundtrack and the soft chat-bubble pop.
+ * Background music streams via html5: true and never autoplays before a user gesture.
+ * chatPop uses preload: false and is loaded lazily right before the Our Story scene opens,
+ * with a tiny Web Audio API fallback tone if /audio/chat-pop.wav is not provided.
  */
 class AudioManager {
-  private howls = new Map<AudioAssetKey, Howl>();
-  private loaded = new Set<AudioAssetKey>();
-  private failed = new Set<AudioAssetKey>();
-  private lastPlayAt = new Map<AudioAssetKey, number>();
-  private listeners = new Set<StatusListener>();
+  private music: Howl | null = null;
+  private chatPop: Howl | null = null;
+  private chatPopLoaded = false;
+  private chatPopAttempted = false;
+  private audioCtx: AudioContext | null = null;
 
-  private initialized = false;
+  private masterVolume = 1;
+  private musicVolume = 0.7;
   private musicEnabled = false;
-  private sfxEnabled = false;
-  private masterVolume = 0.85;
-  private musicVolume = 0.55;
-  private musicSoundId: number | null = null;
-  private activeSfxCount = 0;
-  private readonly maxConcurrentSfx = 6;
+  private sfxEnabled = true;
+  private soundId: number | null = null;
+  private fadeTimer: number | null = null;
+  private pausedByVisibility = false;
+  private visibilityListenerAttached = false;
 
-  public subscribe(listener: StatusListener): () => void {
-    this.listeners.add(listener);
-    listener(this.getSnapshot());
-    return () => {
-      this.listeners.delete(listener);
-    };
+  private readonly handleVisibilityChange = (): void => {
+    if (typeof document === 'undefined') return;
+    if (document.visibilityState === 'hidden') {
+      if (this.fadeTimer !== null) {
+        window.clearTimeout(this.fadeTimer);
+        this.fadeTimer = null;
+      }
+      if (this.musicEnabled && this.music && this.soundId !== null && this.music.playing(this.soundId)) {
+        this.music.pause(this.soundId);
+        this.pausedByVisibility = true;
+      }
+      return;
+    }
+
+    if (this.pausedByVisibility) {
+      this.pausedByVisibility = false;
+      if (this.musicEnabled && this.music && this.soundId !== null && !this.music.playing(this.soundId)) {
+        const target = this.getTargetMusicVolume();
+        this.music.play(this.soundId);
+        this.music.volume(target, this.soundId);
+      }
+    }
+  };
+
+  private attachVisibilityListener(): void {
+    if (this.visibilityListenerAttached || typeof document === 'undefined') return;
+    document.addEventListener('visibilitychange', this.handleVisibilityChange);
+    this.visibilityListenerAttached = true;
   }
 
-  public getSnapshot(): AudioStatusSnapshot {
-    const missingAssets = AUDIO_ASSET_LIST.filter((spec) => this.failed.has(spec.key)).map(
-      (spec) => spec.filename
-    );
-    return {
-      initialized: this.initialized,
-      loadedCount: this.loaded.size,
-      missingAssets,
-      totalAssets: AUDIO_ASSET_LIST.length,
-    };
+  private detachVisibilityListener(): void {
+    if (!this.visibilityListenerAttached || typeof document === 'undefined') return;
+    document.removeEventListener('visibilitychange', this.handleVisibilityChange);
+    this.visibilityListenerAttached = false;
   }
 
-  private emit(): void {
-    const snap = this.getSnapshot();
-    this.listeners.forEach((fn) => fn(snap));
+  private ensureTrack(): Howl {
+    if (this.music) return this.music;
+    this.attachVisibilityListener();
+    this.music = new Howl({
+      src: [AUDIO_MANIFEST.music.src],
+      loop: AUDIO_MANIFEST.music.loop,
+      preload: true,
+      html5: true,
+      volume: 0,
+      onplayerror: (_id, _err) => {
+        // Browser blocked autoplay until first user gesture; keep soundId so we reuse the same Audio element
+      },
+    });
+    return this.music;
+  }
+
+  private ensureChatPop(): void {
+    if (this.chatPopAttempted) return;
+    this.chatPopAttempted = true;
+    this.chatPop = new Howl({
+      src: [AUDIO_MANIFEST.chatPop.src],
+      preload: false,
+      volume: AUDIO_MANIFEST.chatPop.baseVolume,
+      onload: () => {
+        this.chatPopLoaded = true;
+      },
+      onloaderror: () => {
+        this.chatPopLoaded = false;
+      },
+    });
   }
 
   /**
-   * Initializes Howler instances strictly after a user gesture so browsers never block audio.
+   * Lazily initializes and loads the optional chat-pop SFX right before Our Story becomes active.
    */
-  public initOnUserGesture(): void {
-    if (this.initialized) return;
-    this.initialized = true;
-    Howler.volume(this.masterVolume);
-
-    for (const spec of AUDIO_ASSET_LIST) {
-      const howl = new Howl({
-        src: [spec.src],
-        loop: Boolean(spec.loop),
-        preload: true,
-        volume: spec.category === 'music' ? 0 : spec.baseVolume,
-        html5: spec.category === 'music',
-        onload: () => {
-          this.loaded.add(spec.key);
-          this.failed.delete(spec.key);
-          this.emit();
-          if (spec.key === 'music' && this.musicEnabled) {
-            this.playMusicWithFade();
-          }
-        },
-        onloaderror: () => {
-          this.failed.add(spec.key);
-          this.loaded.delete(spec.key);
-          this.emit();
-        },
-      });
-      this.howls.set(spec.key, howl);
-    }
-
-    this.emit();
-  }
-
-  public setMasterVolume(volume: number): void {
-    this.masterVolume = clampVolume(volume);
-    Howler.volume(this.masterVolume);
-  }
-
-  public setMusicVolume(volume: number): void {
-    this.musicVolume = clampVolume(volume);
-    const music = this.howls.get('music');
-    if (music && this.musicEnabled && this.loaded.has('music')) {
-      const target = this.getEffectiveMusicVolume();
-      music.fade(music.volume(), target, 180);
+  public preloadChatPop(): void {
+    if (!this.sfxEnabled) return;
+    this.ensureChatPop();
+    if (this.chatPop && this.chatPop.state() === 'unloaded') {
+      this.chatPop.load();
     }
   }
 
-  private getEffectiveMusicVolume(): number {
+  private playChatPopFallback(): void {
+    if (typeof window === 'undefined') return;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+
+    try {
+      if (!this.audioCtx) {
+        this.audioCtx = new AudioCtx();
+      }
+      if (this.audioCtx.state === 'suspended') {
+        void this.audioCtx.resume().catch(() => {
+          // Ignore autoplay restriction
+        });
+      }
+      const ctx = this.audioCtx;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(540, now);
+      osc.frequency.exponentialRampToValueAtTime(860, now + 0.055);
+      const peak = clampVolume(0.08 * this.masterVolume);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(Math.max(0.0002, peak), now + 0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.11);
+    } catch {
+      // Ignore Web Audio fallback errors
+    }
+  }
+
+  private getTargetMusicVolume(): number {
     return clampVolume(this.musicVolume * AUDIO_MANIFEST.music.baseVolume);
   }
 
-  public setMusicEnabled(enabled: boolean): void {
-    this.musicEnabled = enabled;
-    if (enabled) {
-      this.initOnUserGesture();
-      this.playMusicWithFade();
-    } else {
-      this.fadeOutMusic();
-    }
+  public setMasterVolume(val: number): void {
+    this.masterVolume = clampVolume(val);
+    Howler.volume(this.masterVolume);
   }
 
   public setSfxEnabled(enabled: boolean): void {
     this.sfxEnabled = enabled;
-    if (enabled) {
-      this.initOnUserGesture();
+  }
+
+  public setMusicVolume(val: number): void {
+    this.musicVolume = clampVolume(val);
+    if (this.music && this.musicEnabled && this.soundId !== null) {
+      this.music.fade(
+        this.music.volume(this.soundId) as number,
+        this.getTargetMusicVolume(),
+        180,
+        this.soundId
+      );
     }
   }
 
-  private playMusicWithFade(): void {
-    const music = this.howls.get('music');
-    if (!music || !this.loaded.has('music')) return;
+  public setMusicEnabled(enabled: boolean): void {
+    this.musicEnabled = enabled;
+    this.pausedByVisibility = false;
+    if (this.fadeTimer !== null) {
+      window.clearTimeout(this.fadeTimer);
+      this.fadeTimer = null;
+    }
 
-    const target = this.getEffectiveMusicVolume();
-    if (this.musicSoundId !== null && music.playing(this.musicSoundId)) {
-      music.fade(music.volume(), target, 650, this.musicSoundId);
+    if (enabled) {
+      Howler.volume(this.masterVolume);
+      const track = this.ensureTrack();
+      const target = this.getTargetMusicVolume();
+      if (this.soundId !== null && track.playing(this.soundId)) {
+        track.fade(track.volume(this.soundId) as number, target, 550, this.soundId);
+        return;
+      }
+      const id = this.soundId !== null ? track.play(this.soundId) : track.play();
+      this.soundId = id;
+      track.volume(0, id);
+      track.fade(0, target, 900, id);
       return;
     }
 
-    const id = music.play();
-    this.musicSoundId = id;
-    music.volume(0, id);
-    music.fade(0, target, 1400, id);
-  }
-
-  private fadeOutMusic(): void {
-    const music = this.howls.get('music');
-    if (!music || !this.loaded.has('music')) return;
-    if (this.musicSoundId !== null && music.playing(this.musicSoundId)) {
-      const id = this.musicSoundId;
-      music.fade(music.volume(id) as number, 0, 700, id);
-      window.setTimeout(() => {
-        if (!this.musicEnabled && music.playing(id)) {
-          music.pause(id);
+    if (this.music && this.soundId !== null && this.music.playing(this.soundId)) {
+      const track = this.music;
+      const id = this.soundId;
+      track.fade(track.volume(id) as number, 0, 420, id);
+      this.fadeTimer = window.setTimeout(() => {
+        if (!this.musicEnabled && track.playing(id)) {
+          track.pause(id);
         }
-      }, 740);
+        this.fadeTimer = null;
+      }, 460);
     }
   }
 
-  public playSfx(key: Exclude<AudioAssetKey, 'music'>, volumeScale = 1): void {
-    if (!this.sfxEnabled || !this.initialized) return;
-    if (!this.loaded.has(key)) return;
-    if (this.activeSfxCount >= this.maxConcurrentSfx) return;
+  /**
+   * Starts default-on music on the first user gesture if browser autoplay policy blocked initial playback.
+   */
+  public tryUnlockMusic(): void {
+    if (!this.musicEnabled || this.pausedByVisibility) return;
+    if (this.music && this.soundId !== null && this.music.playing(this.soundId)) return;
+    this.setMusicEnabled(true);
+  }
 
-    const now = performance.now();
-    const cooldown = SFX_COOLDOWN_MS[key] ?? 0;
-    const prev = this.lastPlayAt.get(key) ?? 0;
-    if (now - prev < cooldown) return;
-
-    const howl = this.howls.get(key);
-    const spec = AUDIO_MANIFEST[key];
-    if (!howl || !spec) return;
-
-    this.lastPlayAt.set(key, now);
-    const vol = clampVolume(spec.baseVolume * volumeScale);
-    const id = howl.play();
-    howl.volume(vol, id);
-
-    if (spec.rateRange) {
-      const [minR, maxR] = spec.rateRange;
-      howl.rate(minR + Math.random() * (maxR - minR), id);
+  public playChatPop(): void {
+    if (!this.sfxEnabled || this.masterVolume <= 0.001) return;
+    this.preloadChatPop();
+    if (this.chatPop && this.chatPopLoaded) {
+      const id = this.chatPop.play();
+      this.chatPop.rate(0.95 + Math.random() * 0.12, id);
+      this.chatPop.volume(AUDIO_MANIFEST.chatPop.baseVolume, id);
+      return;
     }
-
-    this.activeSfxCount += 1;
-    const release = () => {
-      this.activeSfxCount = Math.max(0, this.activeSfxCount - 1);
-    };
-    howl.once('end', release, id);
-    howl.once('stop', release, id);
-  }
-
-  public playFireworkLaunch(): void {
-    this.playSfx('fireworkLaunch', 0.85 + Math.random() * 0.25);
-  }
-
-  public playFireworkBurst(pattern: FireworkPattern): void {
-    const isLarge =
-      pattern === 'chrysanthemum' ||
-      pattern === 'multistage' ||
-      pattern === 'willow' ||
-      pattern === 'heart';
-    this.playSfx(isLarge ? 'fireworkLarge' : 'fireworkSmall', 0.8 + Math.random() * 0.25);
-  }
-
-  public playFireworkCrackle(): void {
-    this.playSfx('fireworkCrackle', 0.7 + Math.random() * 0.35);
-  }
-
-  public playFinaleSalvo(): void {
-    this.playSfx('fireworksFinale', 0.95);
-  }
-
-  public playBalloonInflate(): void {
-    this.playSfx('balloonInflate', 0.8);
-  }
-
-  public playBalloonPop(): void {
-    this.playSfx('balloonPop', 0.88 + Math.random() * 0.2);
-  }
-
-  public playSparkle(): void {
-    this.playSfx('sparkle', 0.85 + Math.random() * 0.2);
-  }
-
-  public playCelebration(): void {
-    this.playSfx('celebration', 0.95);
+    this.playChatPopFallback();
   }
 
   public dispose(): void {
-    this.howls.forEach((howl) => {
-      howl.unload();
-    });
-    this.howls.clear();
-    this.loaded.clear();
-    this.failed.clear();
-    this.initialized = false;
-    this.musicSoundId = null;
-    this.activeSfxCount = 0;
+    this.detachVisibilityListener();
+    if (this.fadeTimer !== null) {
+      window.clearTimeout(this.fadeTimer);
+      this.fadeTimer = null;
+    }
+    if (this.music) {
+      this.music.unload();
+      this.music = null;
+    }
+    if (this.chatPop) {
+      this.chatPop.unload();
+      this.chatPop = null;
+    }
+    if (this.audioCtx) {
+      void this.audioCtx.close().catch(() => {
+        // Ignore close error
+      });
+      this.audioCtx = null;
+    }
+    this.chatPopLoaded = false;
+    this.chatPopAttempted = false;
+    this.pausedByVisibility = false;
+    this.soundId = null;
+    this.musicEnabled = false;
   }
 }
 

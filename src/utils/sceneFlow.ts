@@ -1,8 +1,9 @@
 export const SCENE_IDS = [
   'opening',
-  'balloons',
-  'fireworks',
+  'our-story',
+  'petals',
   'wish-star',
+  'proposal',
   'finale',
 ] as const;
 
@@ -16,10 +17,11 @@ export interface SceneMeta {
 
 export const SCENE_METADATA: readonly SceneMeta[] = [
   { id: 'opening', label: 'Opening', shortNumber: '01' },
-  { id: 'balloons', label: 'Balloons', shortNumber: '02' },
-  { id: 'fireworks', label: 'Fireworks', shortNumber: '03' },
+  { id: 'our-story', label: 'Our Story', shortNumber: '02' },
+  { id: 'petals', label: 'Just Us', shortNumber: '03' },
   { id: 'wish-star', label: 'Make a Wish', shortNumber: '04' },
-  { id: 'finale', label: 'Hello 2027', shortNumber: '05' },
+  { id: 'proposal', label: 'One Question', shortNumber: '05' },
+  { id: 'finale', label: 'Hello 2027', shortNumber: '06' },
 ] as const;
 
 export function getSceneIndex(id: SceneId): number {
@@ -45,7 +47,7 @@ export function getSceneProgressRatio(id: SceneId): number {
 }
 
 /**
- * Resolves initial scene from URL query params (?autostart=1 or ?scene=1..5).
+ * Resolves initial scene from URL query params (?autostart=1 or ?scene=1..6 or named id).
  */
 export function resolveInitialScene(search: string): SceneId {
   const params = new URLSearchParams(search);
@@ -60,7 +62,7 @@ export function resolveInitialScene(search: string): SceneId {
     }
   }
   if (params.get('autostart') === '1') {
-    return 'balloons';
+    return 'our-story';
   }
   return 'opening';
 }
