@@ -1,0 +1,8 @@
+{
+  "name": "A Little Something for You",
+  "description": "A cinematic, romantic New Year 2027 digital gift celebrating an unexpected connection.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
