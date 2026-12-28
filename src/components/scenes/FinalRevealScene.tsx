@@ -8,16 +8,19 @@ import {
 } from '../../utils/countdown';
 
 interface FinalRevealSceneProps {
+  proposalAnswer?: 'yes' | 'needs-time' | null;
   onCelebrateAgain: () => void;
   onReplay: () => void;
   reducedMotion: boolean;
 }
 
 export function FinalRevealScene({
+  proposalAnswer = null,
   onCelebrateAgain,
   onReplay,
   reducedMotion,
 }: FinalRevealSceneProps) {
+  const showOfficialLines = proposalAnswer !== 'needs-time';
   const scopeRef = useRef<HTMLElement | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const countdown = computeCountdown(PERSONAL.COUNTDOWN_TARGET_ISO, nowMs);
@@ -43,19 +46,23 @@ export function FinalRevealScene({
           { opacity: 0, y: 14 },
           { opacity: 1, y: 0, duration: 0.75 },
           '-=0.45'
-        )
-        .fromTo(
+        );
+
+      if (showOfficialLines) {
+        tl.fromTo(
           '.final-together',
           { opacity: 0, y: 12 },
           { opacity: 1, y: 0, duration: 0.75 },
           '-=0.35'
-        )
-        .fromTo(
-          '.final-countdown',
-          { opacity: 0, y: 10 },
-          { opacity: 1, y: 0, duration: 0.7 },
-          '-=0.3'
-        )
+        );
+      }
+
+      tl.fromTo(
+        '.final-countdown',
+        { opacity: 0, y: 10 },
+        { opacity: 1, y: 0, duration: 0.7 },
+        '-=0.3'
+      )
         .fromTo(
           '.final-crossed',
           { opacity: 0, y: 10 },
@@ -77,7 +84,7 @@ export function FinalRevealScene({
     }, scopeRef);
 
     return () => ctx.revert();
-  }, [reducedMotion]);
+  }, [reducedMotion, showOfficialLines]);
 
   const units = [
     { label: 'Days', value: padCountdownUnit(countdown.days) },
@@ -106,11 +113,13 @@ export function FinalRevealScene({
           {EXPERIENCE_COPY.finale.happyNewYear}
         </p>
 
-        <p className="final-together mt-4 text-lg font-medium text-[#FFD0D8] drop-shadow-[0_2px_12px_rgba(13,4,8,0.92)] sm:text-xl text-balance">
-          {EXPERIENCE_COPY.finale.togetherLine}
-        </p>
+        {showOfficialLines && (
+          <p className="final-together mt-4 text-lg font-medium text-[#FFD0D8] drop-shadow-[0_2px_12px_rgba(13,4,8,0.92)] sm:text-xl text-balance">
+            {EXPERIENCE_COPY.finale.togetherLine}
+          </p>
+        )}
 
-        <p className="mt-1.5 text-sm text-[#F2DED6] drop-shadow-[0_2px_10px_rgba(13,4,8,0.9)] sm:text-base">
+        <p className={`${showOfficialLines ? 'mt-1.5' : 'mt-4'} text-sm text-[#F2DED6] drop-shadow-[0_2px_10px_rgba(13,4,8,0.9)] sm:text-base`}>
           {EXPERIENCE_COPY.finale.wishLine}
         </p>
 

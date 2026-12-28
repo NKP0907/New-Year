@@ -86,6 +86,7 @@ export default function App() {
 
   // Background music is on by default (with first-gesture fallback if browser blocks autoplay)
   const [musicEnabled, setMusicEnabled] = useState<boolean>(true);
+  const [proposalAnswer, setProposalAnswer] = useState<'yes' | 'needs-time' | null>(null);
 
   const [burstTrigger, setBurstTrigger] = useState<number>(0);
   const [grandSalvoTrigger, setGrandSalvoTrigger] = useState<number>(0);
@@ -186,6 +187,7 @@ export default function App() {
       window.clearTimeout(acceptTimerRef.current);
       acceptTimerRef.current = null;
     }
+    setProposalAnswer(null);
     audioManager.tryUnlockMusic();
     audioManager.preloadChatPop();
 
@@ -209,6 +211,7 @@ export default function App() {
   }, [triggerSweep]);
 
   const handleAcceptProposal = useCallback(() => {
+    setProposalAnswer('yes');
     setProposalCelebrationTrigger((prev) => prev + 1);
     triggerSweep();
 
@@ -224,11 +227,29 @@ export default function App() {
     }, reducedMotion ? 320 : 1450);
   }, [reducedMotion, triggerSweep]);
 
+  const handleNeedsTime = useCallback(() => {
+    setProposalAnswer('needs-time');
+    if (acceptTimerRef.current !== null) {
+      window.clearTimeout(acceptTimerRef.current);
+      acceptTimerRef.current = null;
+    }
+  }, []);
+
+  const handleContinueAfterNeedsTime = useCallback(() => {
+    if (acceptTimerRef.current !== null) {
+      window.clearTimeout(acceptTimerRef.current);
+      acceptTimerRef.current = null;
+    }
+    setScene('finale');
+    triggerSweep();
+  }, [triggerSweep]);
+
   const handleReplay = useCallback(() => {
     if (acceptTimerRef.current !== null) {
       window.clearTimeout(acceptTimerRef.current);
       acceptTimerRef.current = null;
     }
+    setProposalAnswer(null);
     setScene('opening');
     triggerSweep();
   }, [triggerSweep]);
@@ -358,6 +379,8 @@ export default function App() {
                   <div className="pointer-events-auto">
                     <ProposalScene
                       onAccept={handleAcceptProposal}
+                      onNeedsTime={handleNeedsTime}
+                      onContinueAfterNeedsTime={handleContinueAfterNeedsTime}
                       reducedMotion={reducedMotion}
                     />
                   </div>
@@ -365,6 +388,7 @@ export default function App() {
 
                 {scene === 'finale' && (
                   <FinalRevealScene
+                    proposalAnswer={proposalAnswer}
                     onCelebrateAgain={handleGrandFinale}
                     onReplay={handleReplay}
                     reducedMotion={reducedMotion}

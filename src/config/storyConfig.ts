@@ -42,7 +42,13 @@ export const PETALS_LINE = "I'm really glad we're still here together.";
  * Editable proposal line shown big and centered on the Proposal scene.
  * Replace this placeholder with your own exact words whenever you're ready.
  */
-export const PROPOSAL_QUESTION = 'Will you start 2027 with me?';
+export const PROPOSAL_QUESTION = 'Will you be my girlfriend and start 2027 as mine?';
+
+/**
+ * Editable warm, non-judgmental message shown if she chooses "Mujhe thoda time chahiye".
+ */
+export const NEEDS_TIME_MESSAGE =
+  'Koi baat nahi. Jab bhi ready ho, bata dena — main wait karunga. ❤️';
 
 export const EXPERIENCE_COPY = {
   opening: {
@@ -73,8 +79,11 @@ export const EXPERIENCE_COPY = {
   proposal: {
     leadLine: 'Through it all, we stayed.',
     question: PROPOSAL_QUESTION,
-    acceptLabel: 'Yes 💛',
+    acceptLabel: 'Haan 💛',
+    needsTimeLabel: 'Mujhe thoda time chahiye',
     acceptedLine: 'Thank you... 2027 is ours.',
+    needsTimeLine: NEEDS_TIME_MESSAGE,
+    continueLabel: 'Continue',
   },
   finale: {
     helloTitle: `HELLO, ${PERSONAL.NEW_YEAR}!`,
