@@ -8,19 +8,16 @@ import {
 } from '../../utils/countdown';
 
 interface FinalRevealSceneProps {
-  proposalAnswer?: 'yes' | 'needs-time' | null;
   onCelebrateAgain: () => void;
-  onReplay: () => void;
+  onContinue: () => void;
   reducedMotion: boolean;
 }
 
 export function FinalRevealScene({
-  proposalAnswer = null,
   onCelebrateAgain,
-  onReplay,
+  onContinue,
   reducedMotion,
 }: FinalRevealSceneProps) {
-  const showOfficialLines = proposalAnswer !== 'needs-time';
   const scopeRef = useRef<HTMLElement | null>(null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const countdown = computeCountdown(PERSONAL.COUNTDOWN_TARGET_ISO, nowMs);
@@ -46,23 +43,19 @@ export function FinalRevealScene({
           { opacity: 0, y: 14 },
           { opacity: 1, y: 0, duration: 0.75 },
           '-=0.45'
-        );
-
-      if (showOfficialLines) {
-        tl.fromTo(
+        )
+        .fromTo(
           '.final-together',
           { opacity: 0, y: 12 },
           { opacity: 1, y: 0, duration: 0.75 },
           '-=0.35'
-        );
-      }
-
-      tl.fromTo(
-        '.final-countdown',
-        { opacity: 0, y: 10 },
-        { opacity: 1, y: 0, duration: 0.7 },
-        '-=0.3'
-      )
+        )
+        .fromTo(
+          '.final-countdown',
+          { opacity: 0, y: 10 },
+          { opacity: 1, y: 0, duration: 0.7 },
+          '-=0.3'
+        )
         .fromTo(
           '.final-crossed',
           { opacity: 0, y: 10 },
@@ -84,7 +77,7 @@ export function FinalRevealScene({
     }, scopeRef);
 
     return () => ctx.revert();
-  }, [reducedMotion, showOfficialLines]);
+  }, [reducedMotion]);
 
   const units = [
     { label: 'Days', value: padCountdownUnit(countdown.days) },
@@ -96,7 +89,7 @@ export function FinalRevealScene({
   return (
     <section
       ref={scopeRef}
-      aria-label="Final New Year Reveal"
+      aria-label="Hello 2027"
       className="pointer-events-none relative flex min-h-dvh w-full flex-col items-center justify-center px-5 pb-24 pt-20 text-center sm:px-6"
     >
       <div
@@ -113,13 +106,11 @@ export function FinalRevealScene({
           {EXPERIENCE_COPY.finale.happyNewYear}
         </p>
 
-        {showOfficialLines && (
-          <p className="final-together mt-4 text-lg font-medium text-[#FFD0D8] drop-shadow-[0_2px_12px_rgba(13,4,8,0.92)] sm:text-xl text-balance">
-            {EXPERIENCE_COPY.finale.togetherLine}
-          </p>
-        )}
+        <p className="final-together mt-4 text-lg font-medium text-[#FFD0D8] drop-shadow-[0_2px_12px_rgba(13,4,8,0.92)] sm:text-xl text-balance">
+          {EXPERIENCE_COPY.finale.togetherLine}
+        </p>
 
-        <p className={`${showOfficialLines ? 'mt-1.5' : 'mt-4'} text-sm text-[#F2DED6] drop-shadow-[0_2px_10px_rgba(13,4,8,0.9)] sm:text-base`}>
+        <p className="mt-1.5 text-sm text-[#F2DED6] drop-shadow-[0_2px_10px_rgba(13,4,8,0.9)] sm:text-base">
           {EXPERIENCE_COPY.finale.wishLine}
         </p>
 
@@ -177,10 +168,10 @@ export function FinalRevealScene({
 
           <button
             type="button"
-            onClick={onReplay}
+            onClick={onContinue}
             className="subtle-glass inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full px-7 py-3 text-sm font-medium text-[#F8EAE2] transition-colors hover:border-[#FFD700]/45 hover:text-white whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD700]/70"
           >
-            {EXPERIENCE_COPY.finale.replayLabel}
+            {EXPERIENCE_COPY.finale.continueLabel}
           </button>
         </div>
       </div>

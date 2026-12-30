@@ -1,10 +1,10 @@
 export const SCENE_IDS = [
   'opening',
   'our-story',
-  'petals',
   'wish-star',
-  'proposal',
+  'with-you',
   'finale',
+  'goodbye',
 ] as const;
 
 export type SceneId = (typeof SCENE_IDS)[number];
@@ -18,10 +18,10 @@ export interface SceneMeta {
 export const SCENE_METADATA: readonly SceneMeta[] = [
   { id: 'opening', label: 'Opening', shortNumber: '01' },
   { id: 'our-story', label: 'Our Story', shortNumber: '02' },
-  { id: 'petals', label: 'Just Us', shortNumber: '03' },
-  { id: 'wish-star', label: 'Make a Wish', shortNumber: '04' },
-  { id: 'proposal', label: 'One Question', shortNumber: '05' },
-  { id: 'finale', label: 'Hello 2027', shortNumber: '06' },
+  { id: 'wish-star', label: 'Make a Wish', shortNumber: '03' },
+  { id: 'with-you', label: 'With You', shortNumber: '04' },
+  { id: 'finale', label: 'Hello 2027', shortNumber: '05' },
+  { id: 'goodbye', label: 'Goodbye', shortNumber: '06' },
 ] as const;
 
 export function getSceneIndex(id: SceneId): number {

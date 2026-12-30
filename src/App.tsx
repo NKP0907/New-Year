@@ -15,33 +15,33 @@ import { type SceneId, resolveInitialScene } from './utils/sceneFlow';
 
 // Lazy-load non-opening scenes so the first screen ships with the smallest possible JS bundle
 const loadOurStoryScene = () => import('./components/scenes/OurStoryScene');
-const loadPetalsScene = () => import('./components/scenes/PetalsScene');
 const loadWishStarScene = () => import('./components/scenes/WishStarScene');
-const loadProposalScene = () => import('./components/scenes/ProposalScene');
+const loadWithYouScene = () => import('./components/scenes/WithYouScene');
 const loadFinalRevealScene = () => import('./components/scenes/FinalRevealScene');
+const loadGoodbyeScene = () => import('./components/scenes/GoodbyeScene');
 
 const OurStoryScene = lazy(() =>
   loadOurStoryScene().then((m) => ({ default: m.OurStoryScene }))
 );
-const PetalsScene = lazy(() =>
-  loadPetalsScene().then((m) => ({ default: m.PetalsScene }))
-);
 const WishStarScene = lazy(() =>
   loadWishStarScene().then((m) => ({ default: m.WishStarScene }))
 );
-const ProposalScene = lazy(() =>
-  loadProposalScene().then((m) => ({ default: m.ProposalScene }))
+const WithYouScene = lazy(() =>
+  loadWithYouScene().then((m) => ({ default: m.WithYouScene }))
 );
 const FinalRevealScene = lazy(() =>
   loadFinalRevealScene().then((m) => ({ default: m.FinalRevealScene }))
 );
+const GoodbyeScene = lazy(() =>
+  loadGoodbyeScene().then((m) => ({ default: m.GoodbyeScene }))
+);
 
 const NEXT_SCENE_PREFETCH: Partial<Record<SceneId, () => Promise<unknown>>> = {
   opening: loadOurStoryScene,
-  'our-story': loadPetalsScene,
-  petals: loadWishStarScene,
-  'wish-star': loadProposalScene,
-  proposal: loadFinalRevealScene,
+  'our-story': loadWishStarScene,
+  'wish-star': loadWithYouScene,
+  'with-you': loadFinalRevealScene,
+  finale: loadGoodbyeScene,
 };
 
 function scheduleIdleWork(callback: () => void, timeoutFallbackMs: number): () => void {
@@ -86,26 +86,19 @@ export default function App() {
 
   // Background music is on by default (with first-gesture fallback if browser blocks autoplay)
   const [musicEnabled, setMusicEnabled] = useState<boolean>(true);
-  const [proposalAnswer, setProposalAnswer] = useState<'yes' | 'needs-time' | null>(null);
 
   const [burstTrigger, setBurstTrigger] = useState<number>(0);
   const [grandSalvoTrigger, setGrandSalvoTrigger] = useState<number>(0);
   const [starBurstTrigger, setStarBurstTrigger] = useState<number>(0);
-  const [proposalCelebrationTrigger, setProposalCelebrationTrigger] = useState<number>(0);
   const [clusterTrigger, setClusterTrigger] = useState<number>(0);
   const [isSweeping, setIsSweeping] = useState<boolean>(false);
 
   const sweepTimerRef = useRef<number | null>(null);
-  const acceptTimerRef = useRef<number | null>(null);
 
   const clearPendingTimers = useCallback(() => {
     if (sweepTimerRef.current !== null) {
       window.clearTimeout(sweepTimerRef.current);
       sweepTimerRef.current = null;
-    }
-    if (acceptTimerRef.current !== null) {
-      window.clearTimeout(acceptTimerRef.current);
-      acceptTimerRef.current = null;
     }
   }, []);
 
@@ -183,11 +176,6 @@ export default function App() {
 
   // Scene 1 -> Scene 2 ("our-story")
   const handleEnterMagic = useCallback(() => {
-    if (acceptTimerRef.current !== null) {
-      window.clearTimeout(acceptTimerRef.current);
-      acceptTimerRef.current = null;
-    }
-    setProposalAnswer(null);
     audioManager.tryUnlockMusic();
     audioManager.preloadChatPop();
 
@@ -205,51 +193,23 @@ export default function App() {
     setStarBurstTrigger((prev) => prev + 1);
   }, []);
 
-  const handleGoToProposal = useCallback(() => {
-    setScene('proposal');
+  const handleGoToWithYou = useCallback(() => {
+    setScene('with-you');
     triggerSweep();
   }, [triggerSweep]);
 
-  const handleAcceptProposal = useCallback(() => {
-    setProposalAnswer('yes');
-    setProposalCelebrationTrigger((prev) => prev + 1);
+  const handleGoToFinale = useCallback(() => {
+    setScene('finale');
+    setGrandSalvoTrigger((prev) => prev + 1);
+    setClusterTrigger((prev) => prev + 1);
     triggerSweep();
+  }, [triggerSweep]);
 
-    if (acceptTimerRef.current !== null) {
-      window.clearTimeout(acceptTimerRef.current);
-      acceptTimerRef.current = null;
-    }
-    acceptTimerRef.current = window.setTimeout(() => {
-      acceptTimerRef.current = null;
-      setScene('finale');
-      setGrandSalvoTrigger((prev) => prev + 1);
-      setClusterTrigger((prev) => prev + 1);
-    }, reducedMotion ? 320 : 1450);
-  }, [reducedMotion, triggerSweep]);
-
-  const handleNeedsTime = useCallback(() => {
-    setProposalAnswer('needs-time');
-    if (acceptTimerRef.current !== null) {
-      window.clearTimeout(acceptTimerRef.current);
-      acceptTimerRef.current = null;
-    }
+  const handleGoToGoodbye = useCallback(() => {
+    setScene('goodbye');
   }, []);
 
-  const handleContinueAfterNeedsTime = useCallback(() => {
-    if (acceptTimerRef.current !== null) {
-      window.clearTimeout(acceptTimerRef.current);
-      acceptTimerRef.current = null;
-    }
-    setScene('finale');
-    triggerSweep();
-  }, [triggerSweep]);
-
   const handleReplay = useCallback(() => {
-    if (acceptTimerRef.current !== null) {
-      window.clearTimeout(acceptTimerRef.current);
-      acceptTimerRef.current = null;
-    }
-    setProposalAnswer(null);
     setScene('opening');
     triggerSweep();
   }, [triggerSweep]);
@@ -257,10 +217,6 @@ export default function App() {
   const handleSelectScene = useCallback(
     (target: SceneId) => {
       if (target === scene) return;
-      if (acceptTimerRef.current !== null) {
-        window.clearTimeout(acceptTimerRef.current);
-        acceptTimerRef.current = null;
-      }
       if (target === 'our-story') {
         audioManager.preloadChatPop();
       }
@@ -273,13 +229,13 @@ export default function App() {
     [scene]
   );
 
-  // Hide ambient floating balloons during calm/focused scenes
+  // Hide ambient floating balloons during calm/focused/quiet scenes
   const showFloatingBalloons =
     ambientReady &&
     scene !== 'opening' &&
-    scene !== 'petals' &&
     scene !== 'wish-star' &&
-    scene !== 'proposal';
+    scene !== 'with-you' &&
+    scene !== 'goodbye';
 
   return (
     <div className="relative min-h-dvh w-full overflow-x-hidden bg-[#0D0408] text-[#FFF8F0]">
@@ -290,7 +246,6 @@ export default function App() {
             burstTrigger={burstTrigger}
             grandSalvoTrigger={grandSalvoTrigger}
             starBurstTrigger={starBurstTrigger}
-            proposalCelebrationTrigger={proposalCelebrationTrigger}
             launchRequest={null}
             reducedMotion={reducedMotion}
           />
@@ -305,7 +260,7 @@ export default function App() {
         </>
       )}
 
-      {isSweeping && (
+      {isSweeping && scene !== 'goodbye' && (
         <div
           aria-hidden="true"
           className="animate-light-sweep pointer-events-none fixed inset-0 z-20 bg-[radial-gradient(circle_at_center,rgba(255,196,84,0.22)_0%,rgba(244,151,169,0.08)_38%,transparent_72%)]"
@@ -326,7 +281,10 @@ export default function App() {
             initial={reducedMotion ? false : { opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={reducedMotion ? undefined : { opacity: 0 }}
-            transition={{ duration: reducedMotion ? 0 : 0.45, ease: [0.16, 1, 0.3, 1] }}
+            transition={{
+              duration: reducedMotion ? 0 : scene === 'goodbye' ? 0.9 : 0.45,
+              ease: [0.16, 1, 0.3, 1],
+            }}
             className="w-full"
           >
             {scene === 'opening' && (
@@ -345,18 +303,6 @@ export default function App() {
                     <OurStoryScene
                       onChatPop={() => audioManager.playChatPop()}
                       onNext={() => {
-                        setScene('petals');
-                        triggerSweep();
-                      }}
-                      reducedMotion={reducedMotion}
-                    />
-                  </div>
-                )}
-
-                {scene === 'petals' && (
-                  <div className="pointer-events-auto">
-                    <PetalsScene
-                      onNext={() => {
                         setScene('wish-star');
                         triggerSweep();
                       }}
@@ -369,18 +315,16 @@ export default function App() {
                   <div className="pointer-events-auto">
                     <WishStarScene
                       onStarTap={handleStarTap}
-                      onNext={handleGoToProposal}
+                      onNext={handleGoToWithYou}
                       reducedMotion={reducedMotion}
                     />
                   </div>
                 )}
 
-                {scene === 'proposal' && (
+                {scene === 'with-you' && (
                   <div className="pointer-events-auto">
-                    <ProposalScene
-                      onAccept={handleAcceptProposal}
-                      onNeedsTime={handleNeedsTime}
-                      onContinueAfterNeedsTime={handleContinueAfterNeedsTime}
+                    <WithYouScene
+                      onContinue={handleGoToFinale}
                       reducedMotion={reducedMotion}
                     />
                   </div>
@@ -388,11 +332,19 @@ export default function App() {
 
                 {scene === 'finale' && (
                   <FinalRevealScene
-                    proposalAnswer={proposalAnswer}
                     onCelebrateAgain={handleGrandFinale}
-                    onReplay={handleReplay}
+                    onContinue={handleGoToGoodbye}
                     reducedMotion={reducedMotion}
                   />
+                )}
+
+                {scene === 'goodbye' && (
+                  <div className="pointer-events-auto">
+                    <GoodbyeScene
+                      onReplay={handleReplay}
+                      reducedMotion={reducedMotion}
+                    />
+                  </div>
                 )}
               </Suspense>
             )}

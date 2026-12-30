@@ -9,7 +9,7 @@ import {
   type PerformanceTier,
 } from '../utils/fireworksMath';
 
-export type SkyMode = 'opening' | 'our-story' | 'petals' | 'wish-star' | 'proposal' | 'finale';
+export type SkyMode = 'opening' | 'our-story' | 'wish-star' | 'with-you' | 'finale' | 'goodbye';
 
 export interface FireworkLaunchRequest {
   id: number;
@@ -23,7 +23,6 @@ interface SkyCanvasProps {
   burstTrigger: number;
   grandSalvoTrigger: number;
   starBurstTrigger: number;
-  proposalCelebrationTrigger: number;
   launchRequest: FireworkLaunchRequest | null;
   reducedMotion: boolean;
 }
@@ -176,7 +175,6 @@ export function SkyCanvas({
   burstTrigger,
   grandSalvoTrigger,
   starBurstTrigger,
-  proposalCelebrationTrigger,
   launchRequest,
   reducedMotion,
 }: SkyCanvasProps) {
@@ -188,8 +186,18 @@ export function SkyCanvas({
   const confettiBurstRef = useRef<number>(0);
   const starBurstRef = useRef<number>(0);
 
+  const drawStaticRef = useRef<(() => void) | null>(null);
+
   useEffect(() => {
     modeRef.current = mode;
+    if (mode === 'goodbye') {
+      launchQueueRef.current = [];
+      confettiBurstRef.current = 0;
+      starBurstRef.current = 0;
+    }
+    if (reducedMotionRef.current) {
+      drawStaticRef.current?.();
+    }
   }, [mode]);
 
   useEffect(() => {
@@ -227,18 +235,6 @@ export function SkyCanvas({
       confettiBurstRef.current += 18;
     }
   }, [starBurstTrigger]);
-
-  useEffect(() => {
-    if (proposalCelebrationTrigger > 0 && !reducedMotionRef.current) {
-      confettiBurstRef.current += 44;
-      launchQueueRef.current.push(
-        { pattern: 'heart', xRatio: 0.5, yRatio: 0.28 },
-        { pattern: 'willow', xRatio: 0.25, yRatio: 0.3 },
-        { pattern: 'willow', xRatio: 0.75, yRatio: 0.3 },
-        { pattern: 'glitter', xRatio: 0.5, yRatio: 0.22 }
-      );
-    }
-  }, [proposalCelebrationTrigger]);
 
   useEffect(() => {
     if (launchRequest && !reducedMotionRef.current) {
@@ -293,36 +289,42 @@ export function SkyCanvas({
       bgCanvas.height = Math.max(1, Math.floor(height));
 
       const grad = bgCtx.createLinearGradient(0, 0, 0, height);
-      grad.addColorStop(0, currentMode === 'finale' ? '#090205' : '#0B0306');
-      grad.addColorStop(0.55, currentMode === 'proposal' ? '#17050B' : '#14050B');
-      grad.addColorStop(1, currentMode === 'finale' ? '#240A13' : '#1F0810');
+      if (currentMode === 'goodbye') {
+        grad.addColorStop(0, '#050203');
+        grad.addColorStop(0.55, '#090305');
+        grad.addColorStop(1, '#0F0407');
+      } else {
+        grad.addColorStop(0, currentMode === 'finale' ? '#090205' : '#0B0306');
+        grad.addColorStop(0.55, currentMode === 'with-you' ? '#17050B' : '#14050B');
+        grad.addColorStop(1, currentMode === 'finale' ? '#240A13' : '#1F0810');
+      }
       bgCtx.fillStyle = grad;
       bgCtx.fillRect(0, 0, width, height);
 
-      const bloomAlpha =
-        currentMode === 'finale'
-          ? 0.16
-          : currentMode === 'proposal'
-          ? 0.14
-          : currentMode === 'wish-star'
-          ? 0.12
-          : currentMode === 'petals'
-          ? 0.095
-          : 0.085;
-      const bloom = bgCtx.createRadialGradient(
-        width * 0.5,
-        height * 0.45,
-        0,
-        width * 0.5,
-        height * 0.45,
-        Math.max(width, height) * 0.6
-      );
-      bloom.addColorStop(0, `rgba(255, 184, 72, ${bloomAlpha})`);
-      bloom.addColorStop(0.42, 'rgba(244, 151, 169, 0.055)');
-      bloom.addColorStop(0.75, 'rgba(130, 32, 52, 0.04)');
-      bloom.addColorStop(1, 'rgba(13, 4, 8, 0)');
-      bgCtx.fillStyle = bloom;
-      bgCtx.fillRect(0, 0, width, height);
+      if (currentMode !== 'goodbye') {
+        const bloomAlpha =
+          currentMode === 'finale'
+            ? 0.16
+            : currentMode === 'with-you'
+            ? 0.14
+            : currentMode === 'wish-star'
+            ? 0.12
+            : 0.085;
+        const bloom = bgCtx.createRadialGradient(
+          width * 0.5,
+          height * 0.45,
+          0,
+          width * 0.5,
+          height * 0.45,
+          Math.max(width, height) * 0.6
+        );
+        bloom.addColorStop(0, `rgba(255, 184, 72, ${bloomAlpha})`);
+        bloom.addColorStop(0.42, 'rgba(244, 151, 169, 0.055)');
+        bloom.addColorStop(0.75, 'rgba(130, 32, 52, 0.04)');
+        bloom.addColorStop(1, 'rgba(13, 4, 8, 0)');
+        bgCtx.fillStyle = bloom;
+        bgCtx.fillRect(0, 0, width, height);
+      }
 
       lastCachedMode = currentMode;
     };
@@ -655,7 +657,12 @@ export function SkyCanvas({
     };
 
     const drawStaticFrame = () => {
-      drawBackgroundAndStars(0, modeRef.current);
+      const currentMode = modeRef.current;
+      drawBackgroundAndStars(0, currentMode);
+      if (currentMode === 'goodbye') {
+        ctx.globalAlpha = 1;
+        return;
+      }
       for (const mote of dust) {
         ctx.globalAlpha = mote.alpha * 0.72;
         ctx.fillStyle = mote.color;
@@ -683,6 +690,7 @@ export function SkyCanvas({
     resize();
 
     if (reducedMotion) {
+      drawStaticRef.current = drawStaticFrame;
       const handleStaticResize = () => {
         resize();
         drawStaticFrame();
@@ -690,6 +698,7 @@ export function SkyCanvas({
       drawStaticFrame();
       window.addEventListener('resize', handleStaticResize);
       return () => {
+        drawStaticRef.current = null;
         window.removeEventListener('resize', handleStaticResize);
       };
     }
@@ -715,6 +724,17 @@ export function SkyCanvas({
 
       const currentMode = modeRef.current;
       drawBackgroundAndStars(elapsedSec, currentMode);
+
+      if (currentMode === 'goodbye') {
+        flashes.length = 0;
+        subBursts.length = 0;
+        confetti.length = 0;
+        sparkles.length = 0;
+        rockets.length = 0;
+        sparks.length = 0;
+        rafId = window.requestAnimationFrame(frame);
+        return;
+      }
 
       if (starBurstRef.current > 0) {
         starBurstRef.current = 0;
@@ -783,8 +803,8 @@ export function SkyCanvas({
         }
       }
 
-      // Ambient periodic fireworks by scene (kept completely calm during petals and proposal)
-      if (currentMode !== 'proposal' && currentMode !== 'petals' && currentMode !== 'our-story') {
+      // Ambient periodic fireworks by scene (kept completely calm during our-story and with-you)
+      if (currentMode !== 'with-you' && currentMode !== 'our-story') {
         rocketTimer += dt;
         const autoInterval =
           currentMode === 'finale'
