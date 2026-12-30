@@ -107,6 +107,10 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const initial = resolveInitialScene(
+      typeof window !== 'undefined' ? window.location.search : ''
+    );
+    audioManager.setMusicSuppressed(initial === 'goodbye');
     audioManager.setMusicEnabled(true);
     return () => {
       clearPendingTimers();
@@ -132,7 +136,7 @@ export default function App() {
 
   useEffect(() => {
     document.body.dataset.scene = scene;
-    audioManager.setMusicDucked(scene === 'goodbye');
+    audioManager.setMusicSuppressed(scene === 'goodbye');
   }, [scene]);
 
   // Prefetch the next scene chunk once the current scene has settled
@@ -211,6 +215,7 @@ export default function App() {
   }, []);
 
   const handleReplay = useCallback(() => {
+    audioManager.setMusicSuppressed(false);
     setScene('opening');
     triggerSweep();
   }, [triggerSweep]);
@@ -218,6 +223,7 @@ export default function App() {
   const handleSelectScene = useCallback(
     (target: SceneId) => {
       if (target === scene) return;
+      audioManager.setMusicSuppressed(target === 'goodbye');
       if (target === 'our-story') {
         audioManager.preloadChatPop();
       }

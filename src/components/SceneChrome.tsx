@@ -79,26 +79,28 @@ export function SceneChrome({
             )}
           </div>
 
-          {/* Right controls: One-click round Music toggle + Fullscreen */}
+          {/* Right controls: One-click round Music toggle (pages 1-5) + Fullscreen */}
           <div className="pointer-events-auto relative flex items-center gap-2">
-            <button
-              type="button"
-              data-music-toggle="true"
-              onClick={onToggleMusic}
-              aria-pressed={musicEnabled}
-              aria-label={musicEnabled ? 'Mute music' : 'Play music'}
-              className={`subtle-glass inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD700]/75 ${
-                musicEnabled
-                  ? 'border-[#FFD700]/55 text-[#FFD700] shadow-[0_0_16px_rgba(255,200,80,0.25)]'
-                  : 'text-[#D8BEB8] hover:border-[#FFD700]/45 hover:text-white'
-              }`}
-            >
-              {musicEnabled ? (
-                <Volume2 className="h-4 w-4" fill="currentColor" fillOpacity={0.22} aria-hidden="true" />
-              ) : (
-                <VolumeX className="h-4 w-4" aria-hidden="true" />
-              )}
-            </button>
+            {currentScene !== 'goodbye' && (
+              <button
+                type="button"
+                data-music-toggle="true"
+                onClick={onToggleMusic}
+                aria-pressed={musicEnabled}
+                aria-label={musicEnabled ? 'Mute music' : 'Play music'}
+                className={`subtle-glass inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFD700]/75 ${
+                  musicEnabled
+                    ? 'border-[#FFD700]/55 text-[#FFD700] shadow-[0_0_16px_rgba(255,200,80,0.25)]'
+                    : 'text-[#D8BEB8] hover:border-[#FFD700]/45 hover:text-white'
+                }`}
+              >
+                {musicEnabled ? (
+                  <Volume2 className="h-4 w-4" fill="currentColor" fillOpacity={0.22} aria-hidden="true" />
+                ) : (
+                  <VolumeX className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            )}
 
             {canFullscreen && (
               <button

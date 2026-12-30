@@ -21,7 +21,7 @@ class AudioManager {
   private sfxEnabled = true;
   private soundId: number | null = null;
   private fadeTimer: number | null = null;
-  private musicDucked = false;
+  private musicSuppressed = false;
   private pausedByVisibility = false;
   private visibilityListenerAttached = false;
 
@@ -41,7 +41,13 @@ class AudioManager {
 
     if (this.pausedByVisibility) {
       this.pausedByVisibility = false;
-      if (this.musicEnabled && this.music && this.soundId !== null && !this.music.playing(this.soundId)) {
+      if (
+        this.musicEnabled &&
+        !this.musicSuppressed &&
+        this.music &&
+        this.soundId !== null &&
+        !this.music.playing(this.soundId)
+      ) {
         const target = this.getTargetMusicVolume();
         this.music.play(this.soundId);
         this.music.volume(target, this.soundId);
@@ -66,6 +72,7 @@ class AudioManager {
     this.attachVisibilityListener();
     this.music = new Howl({
       src: [AUDIO_MANIFEST.music.src],
+      ...(AUDIO_MANIFEST.music.format ? { format: [...AUDIO_MANIFEST.music.format] } : {}),
       loop: AUDIO_MANIFEST.music.loop,
       preload: true,
       html5: true,
@@ -141,20 +148,38 @@ class AudioManager {
   }
 
   private getTargetMusicVolume(): number {
-    const duckFactor = this.musicDucked ? 0.34 : 1;
-    return clampVolume(this.musicVolume * AUDIO_MANIFEST.music.baseVolume * duckFactor);
+    return clampVolume(this.musicVolume * AUDIO_MANIFEST.music.baseVolume);
   }
 
-  public setMusicDucked(ducked: boolean): void {
-    if (this.musicDucked === ducked) return;
-    this.musicDucked = ducked;
-    if (this.music && this.musicEnabled && this.soundId !== null && this.music.playing(this.soundId)) {
-      this.music.fade(
-        this.music.volume(this.soundId) as number,
-        this.getTargetMusicVolume(),
-        ducked ? 1400 : 900,
-        this.soundId
-      );
+  /**
+   * Completely silences background music (e.g. on the Goodbye page) and resumes it
+   * when leaving that page if the user still has music enabled.
+   */
+  public setMusicSuppressed(suppressed: boolean): void {
+    if (this.musicSuppressed === suppressed) return;
+    this.musicSuppressed = suppressed;
+    if (this.fadeTimer !== null) {
+      window.clearTimeout(this.fadeTimer);
+      this.fadeTimer = null;
+    }
+
+    if (suppressed) {
+      if (this.music && this.soundId !== null && this.music.playing(this.soundId)) {
+        const track = this.music;
+        const id = this.soundId;
+        track.fade(track.volume(id) as number, 0, 850, id);
+        this.fadeTimer = window.setTimeout(() => {
+          if (this.musicSuppressed && track.playing(id)) {
+            track.pause(id);
+          }
+          this.fadeTimer = null;
+        }, 900);
+      }
+      return;
+    }
+
+    if (this.musicEnabled && !this.pausedByVisibility) {
+      this.setMusicEnabled(true);
     }
   }
 
@@ -188,6 +213,9 @@ class AudioManager {
     }
 
     if (enabled) {
+      if (this.musicSuppressed) {
+        return;
+      }
       Howler.volume(this.masterVolume);
       const track = this.ensureTrack();
       const target = this.getTargetMusicVolume();
@@ -219,7 +247,7 @@ class AudioManager {
    * Starts default-on music on the first user gesture if browser autoplay policy blocked initial playback.
    */
   public tryUnlockMusic(): void {
-    if (!this.musicEnabled || this.pausedByVisibility) return;
+    if (!this.musicEnabled || this.musicSuppressed || this.pausedByVisibility) return;
     if (this.music && this.soundId !== null && this.music.playing(this.soundId)) return;
     this.setMusicEnabled(true);
   }
@@ -258,7 +286,7 @@ class AudioManager {
     }
     this.chatPopLoaded = false;
     this.chatPopAttempted = false;
-    this.musicDucked = false;
+    this.musicSuppressed = false;
     this.pausedByVisibility = false;
     this.soundId = null;
     this.musicEnabled = false;

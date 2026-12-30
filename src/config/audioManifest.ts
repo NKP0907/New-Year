@@ -3,14 +3,16 @@ export interface AudioTrackSpec {
   label: string;
   baseVolume: number;
   loop?: boolean;
+  format?: readonly string[];
 }
 
 export const AUDIO_MANIFEST = {
   music: {
-    src: '/assets/aistudio/sandesh_4676928e.mp3',
+    src: '/assets/aistudio/WhatsApp_Audio_2026-12-30_at_10.11.51_PM_99198ddc.mpeg',
     label: 'Background Music',
     baseVolume: 0.7,
     loop: true,
+    format: ['mp3'],
   },
   /** Optional soft pop file for chat bubbles; falls back to a light Web Audio tone if missing. */
   chatPop: {
