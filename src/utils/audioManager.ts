@@ -21,6 +21,7 @@ class AudioManager {
   private sfxEnabled = true;
   private soundId: number | null = null;
   private fadeTimer: number | null = null;
+  private musicDucked = false;
   private pausedByVisibility = false;
   private visibilityListenerAttached = false;
 
@@ -140,7 +141,21 @@ class AudioManager {
   }
 
   private getTargetMusicVolume(): number {
-    return clampVolume(this.musicVolume * AUDIO_MANIFEST.music.baseVolume);
+    const duckFactor = this.musicDucked ? 0.34 : 1;
+    return clampVolume(this.musicVolume * AUDIO_MANIFEST.music.baseVolume * duckFactor);
+  }
+
+  public setMusicDucked(ducked: boolean): void {
+    if (this.musicDucked === ducked) return;
+    this.musicDucked = ducked;
+    if (this.music && this.musicEnabled && this.soundId !== null && this.music.playing(this.soundId)) {
+      this.music.fade(
+        this.music.volume(this.soundId) as number,
+        this.getTargetMusicVolume(),
+        ducked ? 1400 : 900,
+        this.soundId
+      );
+    }
   }
 
   public setMasterVolume(val: number): void {
@@ -243,6 +258,7 @@ class AudioManager {
     }
     this.chatPopLoaded = false;
     this.chatPopAttempted = false;
+    this.musicDucked = false;
     this.pausedByVisibility = false;
     this.soundId = null;
     this.musicEnabled = false;

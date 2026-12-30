@@ -132,6 +132,7 @@ export default function App() {
 
   useEffect(() => {
     document.body.dataset.scene = scene;
+    audioManager.setMusicDucked(scene === 'goodbye');
   }, [scene]);
 
   // Prefetch the next scene chunk once the current scene has settled

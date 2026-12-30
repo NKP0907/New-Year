@@ -8,11 +8,11 @@ import {
   resolveInitialScene,
 } from './sceneFlow';
 
-test('6-scene flow navigates sequentially through Opening, Our Story, Make a Wish, With You, Hello 2027, Goodbye', () => {
+test('6-scene flow navigates sequentially through Opening, Our Story, Make a Wish, My Question, Hello 2027, Goodbye', () => {
   assert.equal(SCENE_METADATA.length, 6);
   assert.deepEqual(
     SCENE_METADATA.map((s) => s.label),
-    ['Opening', 'Our Story', 'Make a Wish', 'With You', 'Hello 2027', 'Goodbye']
+    ['Opening', 'Our Story', 'Make a Wish', 'My Question', 'Hello 2027', 'Goodbye']
   );
 
   assert.equal(getPreviousScene('opening'), null);

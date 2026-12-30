@@ -19,7 +19,7 @@ export const SCENE_METADATA: readonly SceneMeta[] = [
   { id: 'opening', label: 'Opening', shortNumber: '01' },
   { id: 'our-story', label: 'Our Story', shortNumber: '02' },
   { id: 'wish-star', label: 'Make a Wish', shortNumber: '03' },
-  { id: 'with-you', label: 'With You', shortNumber: '04' },
+  { id: 'with-you', label: 'My Question', shortNumber: '04' },
   { id: 'finale', label: 'Hello 2027', shortNumber: '05' },
   { id: 'goodbye', label: 'Goodbye', shortNumber: '06' },
 ] as const;

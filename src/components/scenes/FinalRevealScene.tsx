@@ -98,20 +98,16 @@ export function FinalRevealScene({
       />
 
       <div className="relative z-20 mx-auto flex w-full max-w-3xl flex-col items-center">
-        <h1 className="final-hello font-display text-gold-gradient num-lining text-[clamp(3.1rem,10vw,6.2rem)] font-semibold leading-[1.03] tracking-[0.02em] drop-shadow-[0_0_48px_rgba(255,184,72,0.36)]">
+        <h1 className="final-hello font-display text-gold-gradient num-lining text-[clamp(2.85rem,9.5vw,5.9rem)] font-semibold leading-[1.03] tracking-[0.02em] drop-shadow-[0_0_48px_rgba(255,184,72,0.36)]">
           {EXPERIENCE_COPY.finale.helloTitle}
         </h1>
 
-        <p className="final-name font-display mt-3.5 text-[clamp(1.45rem,4vw,2.35rem)] font-medium tracking-[0.05em] text-[#FFF8F0] text-balance">
-          {EXPERIENCE_COPY.finale.happyNewYear}
+        <p className="final-name font-display mt-3.5 text-[clamp(1.35rem,4vw,2.15rem)] font-medium text-[#FFF8F0] text-balance">
+          {EXPERIENCE_COPY.finale.imaginedLine}
         </p>
 
-        <p className="final-together mt-4 text-lg font-medium text-[#FFD0D8] drop-shadow-[0_2px_12px_rgba(13,4,8,0.92)] sm:text-xl text-balance">
-          {EXPERIENCE_COPY.finale.togetherLine}
-        </p>
-
-        <p className="mt-1.5 text-sm text-[#F2DED6] drop-shadow-[0_2px_10px_rgba(13,4,8,0.9)] sm:text-base">
-          {EXPERIENCE_COPY.finale.wishLine}
+        <p className="final-together mt-2.5 text-base font-medium text-[#FFD0D8] drop-shadow-[0_2px_12px_rgba(13,4,8,0.92)] sm:text-xl text-balance">
+          {EXPERIENCE_COPY.finale.yesLine}
         </p>
 
         {/* Live Asia/Kolkata (IST) Countdown */}
@@ -149,12 +145,12 @@ export function FinalRevealScene({
 
         <div aria-hidden="true" className="gold-hairline my-6 h-px w-24" />
 
-        <p className="final-crossed font-display num-lining text-xl italic text-[#FFD98A] sm:text-2xl">
-          {EXPERIENCE_COPY.finale.crossedLine}
+        <p className="final-crossed font-display num-lining text-lg italic text-[#FFD98A] sm:text-2xl text-balance">
+          {EXPERIENCE_COPY.finale.waitingLine}
         </p>
 
-        <p className="final-closing mt-2 text-sm font-medium tracking-[0.04em] text-[#FFF3DA] sm:text-base">
-          {EXPERIENCE_COPY.finale.closingLine}
+        <p className="final-closing mt-2 text-sm font-medium tracking-[0.02em] text-[#FFF3DA] sm:text-base text-balance">
+          {EXPERIENCE_COPY.finale.thoughtLine}
         </p>
 
         <div className="final-actions pointer-events-auto mt-8 flex flex-col items-center gap-3 sm:flex-row">

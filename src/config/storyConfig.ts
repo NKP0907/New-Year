@@ -35,7 +35,7 @@ export const OUR_STORY_MESSAGES: ReadonlyArray<StoryMessage> = [
 export const EXPERIENCE_COPY = {
   opening: {
     greeting: `Hey, ${PERSONAL.HER_NAME}...`,
-    subtitle: 'I have a little surprise for you',
+    subtitle: 'I made this for you, with my whole heart',
     ctaLabel: "Let's Go ✨",
   },
   ourStory: {
@@ -55,23 +55,32 @@ export const EXPERIENCE_COPY = {
     nextLabel: 'Continue',
   },
   withYou: {
-    line: `I want to start ${PERSONAL.NEW_YEAR} with you.`,
+    leadLine: 'I had planned to ask you something.',
+    questionLine: 'Neha, will you be my girlfriend and start 2027 with me?',
+    afterLine: 'I meant every single word of it.',
     continueLabel: 'Continue',
   },
   finale: {
     helloTitle: `HELLO, ${PERSONAL.NEW_YEAR}!`,
-    happyNewYear: `HAPPY NEW YEAR, ${PERSONAL.HER_NAME.toUpperCase()}! ❤️`,
-    togetherLine: `Starting ${PERSONAL.NEW_YEAR} together.`,
-    wishLine: 'Wishing you endless joy and sweet memories.',
-    crossedLine: `From ${PERSONAL.MEETING_DATE} to today.`,
-    closingLine: 'Keep smiling, always. ❤️',
+    imaginedLine: 'This is how I imagined our midnight.',
+    yesLine: 'Me saying it to you first. You saying yes.',
+    waitingLine: 'Since 22 September 2026, I was waiting for this night.',
+    thoughtLine: 'I really thought we would get here together.',
     countdownPassedLabel: `Happy New Year ${PERSONAL.NEW_YEAR}!`,
     celebrateAgainLabel: 'Celebrate Again',
-    continueLabel: 'Continue',
+    continueLabel: 'Then came 30/12...',
   },
   goodbye: {
-    firstLine: 'But what happened on 30/12, and what you told me that day, hurts more than anything.',
-    secondLine: 'So now, I think this is an official goodbye.',
+    lines: [
+      '30 December',
+      'I had my heart ready for you. Then you crossed a line I never thought you would cross.',
+      'What you told me that day hurts more than anything ever has. I keep hearing it again and again, wishing I had heard it wrong.',
+      'I did not stop loving you in one day. That is exactly why it hurts this much.',
+      'But I cannot stay where my heart and my boundaries are not safe. So I am going away from you.',
+      'I hope 2027 is the happiest year of your life.',
+      'Unfortunately, without me.',
+      'Goodbye, Neha.',
+    ],
     replayLabel: 'Watch Again ↻',
   },
 } as const;
