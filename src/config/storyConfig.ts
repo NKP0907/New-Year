@@ -1,6 +1,6 @@
 /**
  * Central personalization configuration for the New Year 2027 surprise.
- * Edit `PERSONAL` and `OUR_STORY_MESSAGES` below.
+ * Edit `PERSONAL`, `OUR_STORY_MESSAGES`, and `PROPOSAL_QUESTION` below.
  */
 
 export const PERSONAL = {
@@ -32,10 +32,22 @@ export const OUR_STORY_MESSAGES: ReadonlyArray<StoryMessage> = [
   { sender: 'you', text: 'And somehow, here we are today' },
 ];
 
+/**
+ * Editable proposal line shown big and centered on the Proposal scene.
+ * Replace this placeholder with your own exact words whenever you're ready.
+ */
+export const PROPOSAL_QUESTION = 'Will you be my girlfriend and start 2027 as mine?';
+
+/**
+ * Editable warm, non-judgmental message shown if she chooses "Mujhe thoda time chahiye".
+ */
+export const NEEDS_TIME_MESSAGE =
+  'Koi baat nahi. Jab bhi ready ho, bata dena — main wait karunga. ❤️';
+
 export const EXPERIENCE_COPY = {
   opening: {
     greeting: `Hey, ${PERSONAL.HER_NAME}...`,
-    subtitle: 'I made this for you, with my whole heart',
+    subtitle: 'I have a little surprise for you',
     ctaLabel: "Let's Go ✨",
   },
   ourStory: {
@@ -52,33 +64,40 @@ export const EXPERIENCE_COPY = {
       'Sweet memories.',
       'Always together.',
     ],
-    nextLabel: 'Continue',
+    nextLabel: 'I have a question',
   },
-  withYou: {
-    leadLine: 'I had planned to ask you something.',
-    questionLine: 'Neha, will you be my girlfriend and start 2027 with me?',
-    afterLine: 'I meant every single word of it.',
+  proposal: {
+    leadLine: 'Through it all, we stayed.',
+    question: PROPOSAL_QUESTION,
+    acceptLabel: 'Haan 💛',
+    needsTimeLabel: 'Mujhe thoda time chahiye',
+    acceptedLine: 'Thank you... 2027 is ours.',
+    needsTimeLine: NEEDS_TIME_MESSAGE,
     continueLabel: 'Continue',
   },
   finale: {
     helloTitle: `HELLO, ${PERSONAL.NEW_YEAR}!`,
-    imaginedLine: 'This is how I imagined our midnight.',
-    yesLine: 'Me saying it to you first. You saying yes.',
-    waitingLine: 'Since 22 September 2026, I was waiting for this night.',
-    thoughtLine: 'I really thought we would get here together.',
+    happyNewYear: `HAPPY NEW YEAR, ${PERSONAL.HER_NAME.toUpperCase()}! ❤️`,
+    togetherLine: `Starting ${PERSONAL.NEW_YEAR} together.`,
+    wishLine: 'Wishing you endless joy and sweet memories.',
+    crossedLine: `From ${PERSONAL.MEETING_DATE} to today.`,
+    closingLine: 'Keep smiling, always. ❤️',
     countdownPassedLabel: `Happy New Year ${PERSONAL.NEW_YEAR}!`,
     celebrateAgainLabel: 'Celebrate Again',
-    continueLabel: 'Then came 30/12...',
+    continueLabel: 'Continue',
   },
   goodbye: {
     lines: [
       '30 December',
-      'I had my heart ready for you. Then you crossed a line I never thought you would cross.',
-      'What you told me that day hurts more than anything ever has. I keep hearing it again and again, wishing I had heard it wrong.',
-      'I did not stop loving you in one day. That is exactly why it hurts this much.',
-      'But I cannot stay where my heart and my boundaries are not safe. So I am going away from you.',
+      'Neha, the question you just read was real. I really wanted to ask you.',
+      'But that day, you ruined everything.',
+      'You crossed a line. I never thought you would do that.',
+      'Your words are still in my head. Nothing has ever hurt me this much.',
+      'I am quiet outside, but I am broken inside.',
+      'Love does not end in one day. That is why it hurts so much.',
+      'But I cannot stay where my feelings and my limits are not respected.',
       'I hope 2027 is the happiest year of your life.',
-      'Unfortunately, without me.',
+      'Sadly, without me.',
       'Goodbye, Neha.',
     ],
     replayLabel: 'Watch Again ↻',
